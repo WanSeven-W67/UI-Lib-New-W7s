@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.6.1 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
+    MenuLib v3.6.3 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -562,14 +562,18 @@ local function addCorner(parent, radius)
     })
 end
 
-local function addStroke(parent, color, thickness, transparency)
-    return create("UIStroke", {
+local function addStroke(parent, color, thickness, transparency, role)
+    local st = create("UIStroke", {
         Color = color,
         Thickness = thickness or 1,
         Transparency = transparency or 0.6,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Parent = parent,
     })
+    if role then
+        st:SetAttribute("StrokeRole", role)
+    end
+    return st
 end
 
 
@@ -669,6 +673,9 @@ MenuLib.FontPresets = {
 }
 
 local function getReadableTextColor(bgColor)
+    if type(bgColor) == "table" and typeof(bgColor.From) == "Color3" and typeof(bgColor.To) == "Color3" then
+        bgColor = bgColor.From:Lerp(bgColor.To, 0.5)
+    end
     if typeof(bgColor) ~= "Color3" then return Color3.new(1, 1, 1) end
     local lum = (0.299 * bgColor.R) + (0.587 * bgColor.G) + (0.114 * bgColor.B)
     return (lum > 0.62) and Color3.fromRGB(20, 22, 28) or Color3.new(1, 1, 1)
@@ -778,6 +785,7 @@ function MenuLib:CreateWindow(config)
         if not list then return end
         local function refresh()
             if not isAlive(scrollFrame) then return end
+            if scrollFrame.AutomaticCanvasSize ~= Enum.AutomaticSize.None then return end
             local abs = list.AbsoluteContentSize
             local dir = scrollFrame.ScrollingDirection
             if dir == Enum.ScrollingDirection.X then
@@ -845,7 +853,7 @@ function MenuLib:CreateWindow(config)
         Parent = ScreenGui,
     })
     addCorner(TooltipFrame, 6)
-    addStroke(TooltipFrame, theme.Accent, 1, 0.25)
+    addStroke(TooltipFrame, theme.Accent, 1, 0.25, "Accent")
     create("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = TooltipFrame })
     local TooltipLabel = create("TextLabel", {
         Size = UDim2.new(1, 0, 0, 0),
@@ -929,7 +937,7 @@ function MenuLib:CreateWindow(config)
     })
     addCorner(Watermark, 6)
     bindTheme(Watermark, "BackgroundColor3", "Header")
-    local wmStroke = addStroke(Watermark, theme.Accent, 1, 0.35)
+    local wmStroke = addStroke(Watermark, theme.Accent, 1, 0.35, "Accent")
     bindTheme(wmStroke, "Color", "Accent")
 
     local wmLabel = create("TextLabel", {
@@ -1254,14 +1262,14 @@ function MenuLib:CreateWindow(config)
             Parent = ScreenGui,
         })
         addCorner(FloatingBtn, 24)
-        local fStroke = addStroke(FloatingBtn, theme.Accent, 1.5, 0.15)
+        local fStroke = addStroke(FloatingBtn, theme.Accent, 1.5, 0.15, "Accent")
         bindTheme(FloatingBtn, "BackgroundColor3", "Header")
         bindTheme(FloatingBtn, "TextColor3", "Accent")
         bindTheme(fStroke, "Color", "Accent")
         makeDraggable(FloatingBtn, FloatingBtn)
-        FloatingBtn.MouseButton1Click:Connect(function()
-            Main.Visible = not Main.Visible
-        end)
+        track(FloatingBtn.MouseButton1Click:Connect(function()
+            Window:Toggle()
+        end))
     end
 
     -- Navigation Area
@@ -1269,6 +1277,7 @@ function MenuLib:CreateWindow(config)
     if theme.Layout == "TopBar" then
         TabContainer = create("ScrollingFrame", {
             Name = "TopTabs",
+        ClipsDescendants = true,
             Size = UDim2.new(1, -16, 0, 34),
             Position = UDim2.fromOffset(8, theme.HeaderHeight + 6),
             BackgroundColor3 = theme.Sidebar,
@@ -1294,12 +1303,15 @@ function MenuLib:CreateWindow(config)
             Size = UDim2.new(1, -16, 1, -(theme.HeaderHeight + 52)),
             Position = UDim2.fromOffset(8, theme.HeaderHeight + 44),
             BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 2,
             Parent = Main,
         })
     else
         local sidebarW = styleName == "Dashboard" and 138 or 132
         TabContainer = create("ScrollingFrame", {
             Name = "Sidebar",
+        ClipsDescendants = true,
             Size = UDim2.new(0, sidebarW, 1, -(theme.HeaderHeight + 16)),
             Position = UDim2.fromOffset(8, theme.HeaderHeight + 8),
             BackgroundColor3 = theme.Sidebar,
@@ -1327,6 +1339,8 @@ function MenuLib:CreateWindow(config)
             Size = UDim2.new(1, -(sidebarW + 24), 1, -(theme.HeaderHeight + 16)),
             Position = UDim2.fromOffset(sidebarW + 16, theme.HeaderHeight + 8),
             BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            ZIndex = 2,
             Parent = Main,
         })
     end
@@ -1362,8 +1376,14 @@ function MenuLib:CreateWindow(config)
                     desc.CornerRadius = UDim.new(0, theme.ElementRadius)
                 end
             elseif desc:IsA("UIStroke") and desc ~= mainStroke then
+                local sRole = desc:GetAttribute("StrokeRole")
                 desc.Thickness = math.max(1, theme.StrokeThickness * 0.85)
                 desc.Transparency = math.min(theme.StrokeTransparency + 0.15, 0.88)
+                if sRole == "Accent" then
+                    desc.Color = theme.Accent
+                elseif sRole ~= "Custom" then
+                    desc.Color = theme.Stroke
+                end
             elseif desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
                 local role = desc:GetAttribute("FontRole")
                 if not role then
@@ -1570,9 +1590,21 @@ function MenuLib:CreateWindow(config)
     end
 
     -- Config Save / Load / Delete / List
+    local function safeIsFile(path)
+        if type(isfile) ~= "function" then return false end
+        local ok, res = pcall(isfile, path)
+        return ok and res == true
+    end
+
+    local function safeIsFolder(path)
+        if type(isfolder) ~= "function" then return false end
+        local ok, res = pcall(isfolder, path)
+        return ok and res == true
+    end
+
     local function ensureConfigFolder()
         if type(isfolder) == "function" and type(makefolder) == "function" then
-            if not isfolder(configFolder) then
+            if not safeIsFolder(configFolder) then
                 pcall(makefolder, configFolder)
             end
         end
@@ -1585,7 +1617,7 @@ function MenuLib:CreateWindow(config)
 
     local function buildConfigPayload()
         local data = {
-            _MenuLib_Version = "3.6.1",
+            _MenuLib_Version = "3.6.3",
             _MenuLib_Layout = Window.GetLayout and Window:GetLayout() or nil,
             _MenuLib_Style = styleName,
             _MenuLib_Columns = theme.Columns or 1,
@@ -1665,7 +1697,7 @@ function MenuLib:CreateWindow(config)
         ensureConfigFolder()
         local targetPath = configPath(name)
         -- Backup previous valid file to .bak before overwriting
-        if isfile(targetPath) then
+        if safeIsFile(targetPath) then
             local rOk, prev = pcall(readfile, targetPath)
             if rOk and type(prev) == "string" and prev ~= "" then
                 pcall(writefile, targetPath .. ".bak", prev)
@@ -1690,14 +1722,14 @@ function MenuLib:CreateWindow(config)
             return false, "no_fs"
         end
         local path = configPath(name)
-        if not isfile(path) then
+        if not safeIsFile(path) then
             Window:Notify({ Title = "Config", Content = "File tidak ditemukan: " .. tostring(name), Duration = 2.5 })
             return false, "not_found"
         end
         local ok, raw = pcall(readfile, path)
         if not ok then return false, raw end
         local dOk, data = pcall(HttpService.JSONDecode, HttpService, raw)
-        if (not dOk or type(data) ~= "table") and isfile(path .. ".bak") then
+        if (not dOk or type(data) ~= "table") and safeIsFile(path .. ".bak") then
             local bOk, bRaw = pcall(readfile, path .. ".bak")
             if bOk then
                 dOk, data = pcall(HttpService.JSONDecode, HttpService, bRaw)
@@ -1713,7 +1745,7 @@ function MenuLib:CreateWindow(config)
     function Window:DeleteConfig(name)
         if type(delfile) ~= "function" or not hasFS() then return false end
         local path = configPath(name)
-        if isfile(path) then
+        if safeIsFile(path) then
             local ok = pcall(delfile, path)
             return ok
         end
@@ -1754,11 +1786,11 @@ function MenuLib:CreateWindow(config)
         end
     end
 
-    MinBtn.MouseButton1Click:Connect(function()
+    track(MinBtn.MouseButton1Click:Connect(function()
         Window:SetMinimized(not isMinimized)
-    end)
+    end))
 
-    HideBtn.MouseButton1Click:Connect(function()
+    track(HideBtn.MouseButton1Click:Connect(function()
         Window:Toggle(false)
         Window:Notify({
             Title = title,
@@ -1766,7 +1798,7 @@ function MenuLib:CreateWindow(config)
             Type = "Info",
             Duration = 2.2,
         })
-    end)
+    end))
     bindHover(HideBtn, "Element", "ElementHover")
     bindHover(MinBtn, "Element", "ElementHover")
     track(CloseBtn.MouseButton1Click:Connect(function()
@@ -1811,6 +1843,7 @@ function MenuLib:CreateWindow(config)
         end
 
         local Page = create("ScrollingFrame", {
+            ClipsDescendants = true,
             Name = tabName .. "_Page",
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
@@ -2003,7 +2036,7 @@ function MenuLib:CreateWindow(config)
                     Size = UDim2.new(1, 0, 0, theme.ElementHeight),
                     BackgroundColor3 = baseBg,
                     Text = text or "Button",
-                    TextColor3 = hasColor and Color3.new(1, 1, 1) or theme.Text,
+                    TextColor3 = hasColor and getReadableTextColor(customColor) or theme.Text,
                     Font = theme.FontSemi,
                     TextSize = 12,
                     AutoButtonColor = false,
@@ -2360,6 +2393,7 @@ function MenuLib:CreateWindow(config)
                 bindTheme(searchBox, "TextColor3", "Text")
 
                 local scroll = create("ScrollingFrame", {
+                    ClipsDescendants = true,
                     Size = UDim2.new(1, -12, 0, 0),
                     Position = UDim2.fromOffset(6, theme.ElementHeight + 30),
                     BackgroundTransparency = 1,
@@ -3069,7 +3103,7 @@ function MenuLib:CreateWindow(config)
                     Size = UDim2.new(1, 0, 0, theme.ElementHeight),
                     BackgroundColor3 = baseConfirm or theme.Element,
                     Text = tostring(text or "Action"),
-                    TextColor3 = baseConfirm and Color3.new(1, 1, 1) or theme.Text,
+                    TextColor3 = baseConfirm and getReadableTextColor(baseConfirm) or theme.Text,
                     Font = theme.FontSemi,
                     TextSize = 12,
                     AutoButtonColor = false,
@@ -3245,7 +3279,7 @@ function MenuLib:CreateWindow(config)
                         local active = (opt == selected)
                         tween(b, 0.12, {
                             BackgroundColor3 = active and theme.Accent or theme.Card,
-                            TextColor3 = active and Color3.new(1, 1, 1) or theme.Muted,
+                            TextColor3 = active and getReadableTextColor(theme.Accent) or theme.Muted,
                         })
                     end
                 end
@@ -3256,7 +3290,7 @@ function MenuLib:CreateWindow(config)
                         Size = UDim2.new(1 / count, -4, 1, 0),
                         BackgroundColor3 = (opt == selected) and theme.Accent or theme.Card,
                         Text = tostring(opt),
-                        TextColor3 = (opt == selected) and Color3.new(1, 1, 1) or theme.Muted,
+                        TextColor3 = (opt == selected) and getReadableTextColor(theme.Accent) or theme.Muted,
                         Font = theme.FontSemi,
                         TextSize = 11,
                         AutoButtonColor = false,
@@ -3569,7 +3603,7 @@ function MenuLib:CreateWindow(config)
                     Size = UDim2.new(1, 0, 0, theme.ElementHeight),
                     BackgroundColor3 = baseBg,
                     Text = tostring(text or "Action"),
-                    TextColor3 = (typeof(customColor) == "Color3") and Color3.new(1, 1, 1) or theme.Text,
+                    TextColor3 = (typeof(customColor) == "Color3") and getReadableTextColor(customColor) or theme.Text,
                     Font = theme.FontSemi,
                     TextSize = 12,
                     AutoButtonColor = false,
@@ -3606,14 +3640,14 @@ function MenuLib:CreateWindow(config)
                     Size = UDim2.new(1, 0, 0, theme.ElementHeight),
                     BackgroundColor3 = baseBg,
                     Text = tostring(text or "Copy"),
-                    TextColor3 = (typeof(customColor) == "Color3") and Color3.new(1, 1, 1) or theme.Text,
+                    TextColor3 = (typeof(customColor) == "Color3") and getReadableTextColor(customColor) or theme.Text,
                     Font = theme.FontSemi,
                     TextSize = 12,
                     AutoButtonColor = false,
                     Parent = parentContainer,
                 })
                 addCorner(btn, theme.ElementRadius)
-                addStroke(btn, theme.Accent, 1, 0.65)
+                addStroke(btn, theme.Accent, 1, 0.65, "Accent")
 
                 btn.MouseButton1Click:Connect(function()
                     if type(setclipboard) == "function" then
@@ -3972,6 +4006,7 @@ function MenuLib:CreateWindow(config)
                 bindTheme(lbl, "TextColor3", "Text")
 
                 local scroll = create("ScrollingFrame", {
+                    ClipsDescendants = true,
                     Size = UDim2.new(1, -12, 0, 110),
                     Position = UDim2.fromOffset(6, theme.ElementHeight + 4),
                     BackgroundTransparency = 1,
@@ -4188,7 +4223,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.6.1",
+            version = "3.6.3",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -4197,7 +4232,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.4.0"
+        return "3.6.3"
     end
 
 
@@ -4275,7 +4310,7 @@ function MenuLib:CreateWindow(config)
             Parent = modal,
         })
         addCorner(box, theme.ElementRadius)
-        addStroke(box, theme.Accent, 1.3, 0.25)
+        addStroke(box, theme.Accent, 1.3, 0.25, "Accent")
         create("TextLabel", {
             Size = UDim2.new(1, -24, 0, 24),
             Position = UDim2.fromOffset(12, 10),
@@ -4353,7 +4388,7 @@ function MenuLib:CreateWindow(config)
             Parent = modal,
         })
         addCorner(box, theme.ElementRadius)
-        addStroke(box, theme.Accent, 1.3, 0.25)
+        addStroke(box, theme.Accent, 1.3, 0.25, "Accent")
         create("TextLabel", {
             Size = UDim2.new(1, -24, 0, 22),
             Position = UDim2.fromOffset(12, 10),
@@ -4432,7 +4467,7 @@ function MenuLib:CreateWindow(config)
             Parent = overlay,
         })
         addCorner(box, theme.ElementRadius)
-        addStroke(box, theme.Accent, 1.3, 0.25)
+        addStroke(box, theme.Accent, 1.3, 0.25, "Accent")
 
         local search = create("TextBox", {
             Size = UDim2.new(1, -16, 0, 30),
@@ -4450,6 +4485,7 @@ function MenuLib:CreateWindow(config)
         addCorner(search, 5)
 
         local list = create("ScrollingFrame", {
+            ClipsDescendants = true,
             Size = UDim2.new(1, -16, 1, -50),
             Position = UDim2.fromOffset(8, 44),
             BackgroundTransparency = 1,
@@ -4484,7 +4520,7 @@ function MenuLib:CreateWindow(config)
                     end
                     t.Page.Visible = true
                     t.Button.BackgroundColor3 = theme.Accent
-                    t.Button.TextColor3 = Color3.new(1, 1, 1)
+                    t.Button.TextColor3 = getReadableTextColor(theme.Accent)
                 end,
             })
         end
@@ -4614,7 +4650,7 @@ function MenuLib:CreateWindow(config)
     end
 
 
-    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.5.0) =====
+    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.6.3) =====
     local currentLayoutMode = (theme.Layout == "TopBar") and "TopTabs" or "SidebarLeft"
     local sidebarCollapsed = false
     local navTempConns = {}
@@ -4627,7 +4663,8 @@ function MenuLib:CreateWindow(config)
     table.insert(DestroyHooks, clearNavTempConns)
 
     -- Active = true on main scrolling areas so drags/clicks never bleed to camera
-    if TabContainer then TabContainer.Active = true; syncCanvas(TabContainer) end
+    if TabContainer then TabContainer.Active = true; TabContainer.ClipsDescendants = true; TabContainer.ZIndex = 5; syncCanvas(TabContainer) end
+    if Header then Header.ZIndex = 10 end
     if PagesHolder then PagesHolder.Active = true end
 
     -- Responsive Header TabDropdown button (shown only in TabDropdown layout)
@@ -4662,13 +4699,14 @@ function MenuLib:CreateWindow(config)
         Parent = Main,
     })
     addCorner(HeaderTabMenu, 6)
-    addStroke(HeaderTabMenu, theme.Accent, 1, 0.35)
+    addStroke(HeaderTabMenu, theme.Accent, 1, 0.35, "Accent")
     create("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, Parent = HeaderTabMenu })
     create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = HeaderTabMenu })
 
     -- QuickGrid Launcher Panel (shown only in QuickGrid layout)
     local QuickGridFrame = create("ScrollingFrame", {
         Name = "QuickGridLauncher",
+        ClipsDescendants = true,
         Size = UDim2.new(1, -16, 1, -(theme.HeaderHeight + 16)),
         Position = UDim2.fromOffset(8, theme.HeaderHeight + 8),
         BackgroundTransparency = 1,
@@ -4776,7 +4814,7 @@ function MenuLib:CreateWindow(config)
                 Parent = QuickGridFrame,
             })
             addCorner(qTile, theme.ElementRadius)
-            addStroke(qTile, theme.Accent, isActive and 1.6 or 1, isActive and 0.1 or 0.55)
+            addStroke(qTile, theme.Accent, isActive and 1.6 or 1, isActive and 0.1 or 0.55, "Accent")
             if type(t.Icon) == "string" and t.Icon ~= "" then
                 create("ImageLabel", {
                     Size = UDim2.fromOffset(18, 18),
@@ -4788,6 +4826,7 @@ function MenuLib:CreateWindow(config)
                 })
             end
             table.insert(navTempConns, qTile.MouseButton1Click:Connect(function()
+                if currentLayoutMode ~= "QuickGrid" then return end
                 QuickGridFrame.Visible = false
                 QuickBackBtn.Visible = true
                 PagesHolder.Visible = true
@@ -4803,11 +4842,26 @@ function MenuLib:CreateWindow(config)
     end))
 
     track(QuickBackBtn.MouseButton1Click:Connect(function()
+        if currentLayoutMode ~= "QuickGrid" then
+            QuickBackBtn.Visible = false
+            return
+        end
         QuickBackBtn.Visible = false
         PagesHolder.Visible = false
         rebuildDynamicNav()
         QuickGridFrame.Visible = true
     end))
+
+    local function tabLabelFor(t, isCollapsed)
+        local base = t.Name or t.Button.Text
+        if isCollapsed then
+            return string.sub(base, 1, 2)
+        end
+        if type(t.Icon) == "string" and t.Icon ~= "" then
+            return "    " .. base
+        end
+        return base
+    end
 
     local function applyTitleReserve(isDropdownShown)
         TitleLabel.Size = isDropdownShown and UDim2.new(1, -192, 1, 0) or UDim2.new(1, -120, 1, 0)
@@ -4838,7 +4892,7 @@ function MenuLib:CreateWindow(config)
             end
             for _, t in ipairs(Window.Tabs) do
                 t.Button.Size = UDim2.new(1, 0, 0, 32)
-                t.Button.Text = sidebarCollapsed and string.sub(t.Name or t.Button.Text, 1, 2) or (t.Name or t.Button.Text)
+                t.Button.Text = tabLabelFor(t, sidebarCollapsed)
             end
             PagesHolder.Visible = true
             PagesHolder.Size = UDim2.new(1, -(sw + 24), 1, -(h + 16))
@@ -4857,7 +4911,7 @@ function MenuLib:CreateWindow(config)
             end
             for _, t in ipairs(Window.Tabs) do
                 t.Button.Size = UDim2.new(1, 0, 0, 32)
-                t.Button.Text = sidebarCollapsed and string.sub(t.Name or t.Button.Text, 1, 2) or (t.Name or t.Button.Text)
+                t.Button.Text = tabLabelFor(t, sidebarCollapsed)
             end
             PagesHolder.Visible = true
             PagesHolder.Size = UDim2.new(1, -(sw + 24), 1, -(h + 16))
@@ -4876,7 +4930,7 @@ function MenuLib:CreateWindow(config)
             end
             for _, t in ipairs(Window.Tabs) do
                 t.Button.Size = UDim2.new(0, 96, 0, 24)
-                t.Button.Text = t.Name or t.Button.Text
+                t.Button.Text = tabLabelFor(t, false)
             end
             PagesHolder.Visible = true
             PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 52))
@@ -4896,7 +4950,7 @@ function MenuLib:CreateWindow(config)
             end
             for _, t in ipairs(Window.Tabs) do
                 t.Button.Size = UDim2.new(0, 92, 0, 26)
-                t.Button.Text = t.Name or t.Button.Text
+                t.Button.Text = tabLabelFor(t, false)
             end
             PagesHolder.Visible = true
             PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 58))
@@ -4917,8 +4971,8 @@ function MenuLib:CreateWindow(config)
             QuickGridFrame.Visible = true
             QuickBackBtn.Visible = false
             PagesHolder.Visible = false
-            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 44))
-            PagesHolder.Position = UDim2.fromOffset(8, h + 36)
+            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 46))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 38)
         end
     end
 
@@ -5176,7 +5230,7 @@ function MenuLib:CreateWindow(config)
 
     function Window:ExportThemeJSON()
         local payload = {
-            _MenuLib_ThemeVersion = "3.6.1",
+            _MenuLib_ThemeVersion = "3.6.3",
             Style = styleName,
             Font = currentFontPresetName,
             Accent = serializeValue(theme.Accent),

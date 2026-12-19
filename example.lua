@@ -1,5 +1,5 @@
 --[[
-    Contoh lengkap MenuLib v3.6.1 (HP & PC Edition)
+    Contoh lengkap MenuLib v3.6.3 (HP & PC Edition)
     Menampilkan: 6 layout live, 24 gaya karakter + RegisterStyle,
     9 font preset, auto-kontras, DropShadow, GlassBlur, Wallpaper,
     Tooltip lintas platform, AutoSave/AutoLoad/PerGame, Undo,
@@ -14,7 +14,7 @@ local RedBlue = MenuLib.ColorPresets.RedBlue
 
 local Win = MenuLib:CreateWindow({
     Title = "My Script Hub",
-    Subtitle = "v3.6.1",
+    Subtitle = "v3.6.3",
     Style = "CloudSoft",
     ColorPreset = "RedBlue",
     ToggleKey = Enum.KeyCode.RightControl,
@@ -33,7 +33,7 @@ Win:SetDropShadow(true)
 local MainTab = Win:CreateTab("Main", "rbxassetid://6034509993")
 local Left = MainTab:AddCard("Tombol & Toggle", 1)
 
-Left:AddParagraph("MenuLib v3.6.1", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
+Left:AddParagraph("MenuLib v3.6.3", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
 Left:AddStatusBadge("Status", "READY", Color3.fromRGB(34, 197, 94))
 Left:AddDivider()
 

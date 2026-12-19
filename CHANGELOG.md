@@ -1,5 +1,20 @@
 # Changelog — MenuLib
 
+## v3.6.3 (Bug Hunter Deep Fix: 3-State StrokeRole, Gradient Contrast, All ScrollingFrames Clip, Safe FS, Unified FloatingBtn)
+- **3-state `StrokeRole` (`"Accent"` | `"Custom"` | `"Default"`):** `addStroke()` kini mendukung parameter ke-5 `role`. 9 border beraksen ditandai `"Accent"` agar tidak lagi tertimpa `theme.Stroke`, sedangkan border `"Custom"` tetap aman.
+- **`getReadableTextColor` mendukung gradasi & diperluas:** otomatis menghitung titik tengah `From:Lerp(To, 0.5)` untuk warna gradasi, dan mengganti teks putih *hardcode* di `CommandPalette`, `AddButton`, `AddConfirmButton`, `AddRadioGroup`, serta tombol aksi.
+- **`ClipsDescendants = true` di seluruh `ScrollingFrame`:** menutup celah *bleed-over* pada Delta Android di semua 7 `ScrollingFrame` tersisa.
+- **`safeIsFile` & `safeIsFolder`:** seluruh 4 panggilan `isfile()`/`isfolder()` kini terbungkus `pcall`.
+- **Konsistensi `FloatingBtn` & cleanup koneksi utama:** `FloatingBtn` kini memanggil `Window:Toggle()` (ikut menyinkronkan `ModalUnlockBtn`, `DropShadowFrame`, dan `hideTooltip()`); `FloatingBtn`, `MinBtn`, dan `HideBtn` dibungkus `track(...)`.
+- **Sinkron versi penuh:** `Window:GetVersion()` diperbaiki dari `"3.4.0"` ke `"3.6.3"` dan seluruh teks versi lama di `MenuLib.lua` disinkronkan.
+
+## v3.6.2 (Fix Visual Overlap Video Test HP: ClipsDescendants, Inner Stroke Color, QuickGrid Guard, ZIndex)
+- **Fix konten tembus di belakang `BottomDock`:** menambahkan `ClipsDescendants = true` dan `ZIndex = 2` pada kedua definisi `PagesHolder` serta `ClipsDescendants = true` / `ZIndex = 5` pada `TabContainer`.
+- **Fix warna border dalam nyangkut (misal hijau `CRT_Matrix` saat pindah ke `Minimalist`):** `applyShapeAndFont()` kini ikut menyinkronkan `desc.Color = theme.Stroke` pada seluruh `UIStroke` anak.
+- **Fix `< Kembali` & `QuickGridFrame` bentrok di layout lain:** menambahkan guard `currentLayoutMode ~= "QuickGrid"` pada klik `qTile` & `QuickBackBtn` serta offset `PagesHolder` ke `h + 38` di mode `QuickGrid`.
+- **Fix `syncCanvas` bentrok `AutomaticCanvasSize` di Delta Android:** `syncCanvas` tidak menimpa `CanvasSize` saat `AutomaticCanvasSize` aktif.
+- **Fix spasi `TabIcon` saat ganti layout:** helper `tabLabelFor(t, isCollapsed)` menjaga jarak teks tab saat ada ikon `rbxassetid://`.
+
 ## v3.6.1 (Hotfix Forward-Reference `bindTheme` + Validator Scope Check)
 - **Fix crash `CreateWindow` baris `855` (`attempt to call a nil value`):** memindahkan deklarasi `local function bindTheme(...)` ke atas `TooltipFrame` sebelum baris `bindTheme(TooltipFrame, ...)` dan `bindTheme(TooltipLabel, ...)` dipanggil.
 - **Upgrade `validate_menulib.py`:** menambahkan pemindai otomatis *forward-reference* untuk mendeteksi seluruh `local function` yang dipanggil sebelum baris deklarasinya.
