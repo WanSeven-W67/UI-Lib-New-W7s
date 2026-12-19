@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.2.0 - 24 Character Styles + 8 Color Presets + Auto Color Cycle/Rainbow (Single-File Repo Edition)
+    MenuLib v3.3.0 - Live Corner/Font Switch + Mobile Minimize/Hide/Floating Fix (Single-File Repo Edition)
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -693,6 +693,8 @@ function MenuLib:CreateWindow(config)
     local Connections = {}
     local DestroyHooks = {}
     local ThemeBindings = {}
+    local CornerBindings = {}
+    local FontBindings = {}
     local Flags = {}
     local FlagControllers = {}
     local Alive = true
@@ -752,7 +754,7 @@ function MenuLib:CreateWindow(config)
     local Watermark = create("Frame", {
         Name = "Watermark",
         Size = UDim2.fromOffset(260, 26),
-        Position = UDim2.fromOffset(14, 14 + (openIndex * 32)),
+        Position = UDim2.fromOffset(14, 56 + (openIndex * 32)),
         BackgroundColor3 = theme.Header,
         BorderSizePixel = 0,
         Visible = config.Watermark == true,
@@ -775,6 +777,7 @@ function MenuLib:CreateWindow(config)
         Parent = Watermark,
     })
     bindTheme(wmLabel, "TextColor3", "Text")
+    makeDraggable(Watermark, Watermark)
 
     local wmCustomText = nil
     local wmFrames, wmLastTime, wmFps = 0, os.clock(), 60
@@ -897,9 +900,23 @@ function MenuLib:CreateWindow(config)
     })
     bindTheme(TitleLabel, "TextColor3", "Text")
 
+    local HideBtn = create("TextButton", {
+        Size = UDim2.fromOffset(24, 22),
+        Position = UDim2.new(1, -90, 0.5, -11),
+        BackgroundColor3 = theme.Element,
+        Text = "H",
+        TextColor3 = theme.Muted,
+        Font = theme.FontBold,
+        TextSize = 11,
+        Parent = Header,
+    })
+    addCorner(HideBtn, 5)
+    bindTheme(HideBtn, "BackgroundColor3", "Element")
+    bindTheme(HideBtn, "TextColor3", "Muted")
+
     local MinBtn = create("TextButton", {
-        Size = UDim2.fromOffset(26, 22),
-        Position = UDim2.new(1, -64, 0.5, -11),
+        Size = UDim2.fromOffset(24, 22),
+        Position = UDim2.new(1, -61, 0.5, -11),
         BackgroundColor3 = theme.Element,
         Text = "_",
         TextColor3 = theme.Text,
@@ -912,7 +929,7 @@ function MenuLib:CreateWindow(config)
     bindTheme(MinBtn, "TextColor3", "Text")
 
     local CloseBtn = create("TextButton", {
-        Size = UDim2.fromOffset(26, 22),
+        Size = UDim2.fromOffset(24, 22),
         Position = UDim2.new(1, -32, 0.5, -11),
         BackgroundColor3 = Color3.fromRGB(190, 62, 68),
         Text = "X",
@@ -972,9 +989,10 @@ function MenuLib:CreateWindow(config)
     end
 
     -- Floating Toggle Button
+    local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
     local showFloating = config.FloatingButton
     if showFloating == nil then
-        showFloating = theme.FloatingButtonDefault
+        showFloating = theme.FloatingButtonDefault or isTouchDevice or true
     end
 
     local FloatingBtn
@@ -1079,6 +1097,39 @@ function MenuLib:CreateWindow(config)
         CurrentTabIndex = 1,
     }
 
+    local function applyShapeAndFont()
+        -- Update corner radius pada Main, Header, dan seluruh elemen
+        local mainCorner = Main:FindFirstChildOfClass("UICorner")
+        if mainCorner then mainCorner.CornerRadius = UDim.new(0, theme.CornerRadius) end
+        local headerCorner = Header:FindFirstChildOfClass("UICorner")
+        if headerCorner then headerCorner.CornerRadius = UDim.new(0, theme.CornerRadius) end
+        headerBottomCover.Size = UDim2.new(1, 0, 0, math.max(theme.CornerRadius, 1))
+        headerBottomCover.Position = UDim2.new(0, 0, 1, -math.max(theme.CornerRadius, 1))
+
+        for _, desc in ipairs(Main:GetDescendants()) do
+            if desc:IsA("UICorner") and desc ~= mainCorner and desc ~= headerCorner then
+                local p = desc.Parent
+                -- Skip toggle switch oval/knob & badge pills that use half-height radius
+                if p and p.Size.Y.Offset <= 22 and p.Size.X.Offset <= 44 then
+                    local maxR = math.floor(math.min(p.Size.X.Offset, p.Size.Y.Offset) / 2)
+                    desc.CornerRadius = UDim.new(0, math.min(theme.ElementRadius, maxR))
+                else
+                    desc.CornerRadius = UDim.new(0, theme.ElementRadius)
+                end
+            elseif desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
+                if desc.Font == Enum.Font.GothamBold or desc.Font == Enum.Font.GothamBlack or desc.Font == Enum.Font.Arcade then
+                    desc.Font = theme.FontBold
+                elseif desc.Font == Enum.Font.GothamSemibold then
+                    desc.Font = theme.FontSemi
+                else
+                    desc.Font = theme.Font
+                end
+            end
+        end
+        mainStroke.Thickness = theme.StrokeThickness
+        mainStroke.Transparency = theme.StrokeTransparency
+    end
+
     local function applyThemeRefresh()
         for _, b in ipairs(ThemeBindings) do
             if b.inst and b.inst.Parent then
@@ -1095,6 +1146,7 @@ function MenuLib:CreateWindow(config)
                 t.Button.TextColor3 = theme.Muted
             end
         end
+        applyShapeAndFont()
     end
 
     function Window:SetAccent(newColor)
@@ -1336,15 +1388,39 @@ function MenuLib:CreateWindow(config)
         return names
     end
 
-    MinBtn.MouseButton1Click:Connect(function()
-        Window:Toggle(false)
-        if not FloatingBtn then
-            Window:Notify({
-                Title = title,
-                Content = "UI disembunyikan. Tekan " .. toggleKey.Name .. " untuk membuka lagi.",
-                Duration = 2.5,
-            })
+    local isMinimized = false
+    local savedHeight = theme.WindowSize.Y
+
+    function Window:SetMinimized(state)
+        isMinimized = state == true
+        if isMinimized then
+            savedHeight = Main.Size.Y.Offset
+            TabContainer.Visible = false
+            PagesHolder.Visible = false
+            ResizeHandle.Visible = false
+            tween(Main, 0.16, { Size = UDim2.fromOffset(Main.Size.X.Offset, theme.HeaderHeight) })
+            MinBtn.Text = "+"
+        else
+            tween(Main, 0.16, { Size = UDim2.fromOffset(Main.Size.X.Offset, math.max(savedHeight, 240)) })
+            TabContainer.Visible = true
+            PagesHolder.Visible = true
+            ResizeHandle.Visible = (config.Resizable ~= false)
+            MinBtn.Text = "_"
         end
+    end
+
+    MinBtn.MouseButton1Click:Connect(function()
+        Window:SetMinimized(not isMinimized)
+    end)
+
+    HideBtn.MouseButton1Click:Connect(function()
+        Window:Toggle(false)
+        Window:Notify({
+            Title = title,
+            Content = "UI disembunyikan. Tap tombol bulat UI atau tekan " .. toggleKey.Name .. ".",
+            Type = "Info",
+            Duration = 2.2,
+        })
     end)
     CloseBtn.MouseButton1Click:Connect(function()
         Window:Destroy()
@@ -3066,7 +3142,7 @@ function MenuLib:CreateWindow(config)
                     Size = UDim2.new(1, -12, 1, 0),
                     Position = UDim2.fromOffset(6, 0),
                     BackgroundTransparency = 1,
-                    Text = tostring(text or "Hold Button") .. " (Tahan)",
+                    Text = string.find(string.lower(tostring(text or "")), "tahan", 1, true) and tostring(text) or (tostring(text or "Hold Button") .. " (Tahan)"),
                     TextColor3 = theme.Text,
                     Font = theme.FontSemi,
                     TextSize = 12,
@@ -3092,7 +3168,7 @@ function MenuLib:CreateWindow(config)
                                 safeCall(callback)
                                 task.delay(0.8, function()
                                     if lbl.Parent then
-                                        lbl.Text = tostring(text or "Hold Button") .. " (Tahan)"
+                                        lbl.Text = string.find(string.lower(tostring(text or "")), "tahan", 1, true) and tostring(text) or (tostring(text or "Hold Button") .. " (Tahan)")
                                     end
                                 end)
                             end
@@ -3571,7 +3647,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.2.0",
+            version = "3.3.0",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -3580,7 +3656,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.2.0"
+        return "3.3.0"
     end
 
 
