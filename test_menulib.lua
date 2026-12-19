@@ -1,7 +1,7 @@
 --[[
-    test_menulib.lua — Skrip Uji Menyeluruh MenuLib v3.6.3 (HP / Delta Android & PC)
+    test_menulib.lua — Skrip Uji Menyeluruh MenuLib v3.6.4 (HP / Delta Android & PC)
     Cara pakai:
-      1. Upload MenuLib.lua v3.6.3 ke repo GitHub kamu (atau ganti RAW_URL di bawah).
+      1. Upload MenuLib.lua v3.6.4 ke repo GitHub kamu (atau ganti RAW_URL di bawah).
       2. Jalankan script ini di Roblox executor (Delta / PC).
       3. Buka Console (F9) untuk melihat laporan [PASS] / [FAIL].
 ]]
@@ -30,9 +30,9 @@ local regOk = MenuLib:RegisterStyle("W7sCustomTest", {
 })
 check("MenuLib:RegisterStyle", regOk and MenuLib.Presets.W7sCustomTest ~= nil)
 
--- 2. Buat Window dengan opsi baru v3.6.3
+-- 2. Buat Window dengan opsi baru v3.6.4
 local Win = MenuLib:CreateWindow({
-    Title = "MenuLib Test v3.6.3",
+    Title = "MenuLib Test v3.6.4",
     Subtitle = "HP & PC Audit",
     Style = "Minimalist",
     PerGame = true,
@@ -43,7 +43,7 @@ local Win = MenuLib:CreateWindow({
 check("CreateWindow", Win ~= nil)
 
 local stats = Win:GetStats()
-check("Version == 3.6.2", stats.version == "3.6.3", "got " .. tostring(stats.version))
+check("Version == 3.6.2", stats.version == "3.6.4", "got " .. tostring(stats.version))
 
 -- 3. Tab Demo + Card + Tooltip + Ikon opsional
 local TabMain = Win:CreateTab("Main", "rbxassetid://6034509993")

@@ -1,12 +1,16 @@
+## [3.6.4] - 2026-12-19
+### Fixed
+- **`FloatingBtn` & `makeDraggable` (HP Delta Touch & PC):** Menambahkan parameter `onTap` dengan drag threshold `8px` serta penanganan `UserInputState.Cancel` di `makeDraggable`, menaikkan `FloatingBtn.ZIndex = 50` (`Active = true`, `AutoButtonColor = false`), dan menghapus listener `MouseButton1Click` duplikat agar tap tombol bulat kecil selalu membuka/menyembunyikan menu dengan andal (termasuk setelah menekan tombol `Hide`).
+
 # Changelog — MenuLib
 
-## v3.6.3 (Bug Hunter Deep Fix: 3-State StrokeRole, Gradient Contrast, All ScrollingFrames Clip, Safe FS, Unified FloatingBtn)
+## v3.6.4 (Bug Hunter Deep Fix: 3-State StrokeRole, Gradient Contrast, All ScrollingFrames Clip, Safe FS, Unified FloatingBtn)
 - **3-state `StrokeRole` (`"Accent"` | `"Custom"` | `"Default"`):** `addStroke()` kini mendukung parameter ke-5 `role`. 9 border beraksen ditandai `"Accent"` agar tidak lagi tertimpa `theme.Stroke`, sedangkan border `"Custom"` tetap aman.
 - **`getReadableTextColor` mendukung gradasi & diperluas:** otomatis menghitung titik tengah `From:Lerp(To, 0.5)` untuk warna gradasi, dan mengganti teks putih *hardcode* di `CommandPalette`, `AddButton`, `AddConfirmButton`, `AddRadioGroup`, serta tombol aksi.
 - **`ClipsDescendants = true` di seluruh `ScrollingFrame`:** menutup celah *bleed-over* pada Delta Android di semua 7 `ScrollingFrame` tersisa.
 - **`safeIsFile` & `safeIsFolder`:** seluruh 4 panggilan `isfile()`/`isfolder()` kini terbungkus `pcall`.
 - **Konsistensi `FloatingBtn` & cleanup koneksi utama:** `FloatingBtn` kini memanggil `Window:Toggle()` (ikut menyinkronkan `ModalUnlockBtn`, `DropShadowFrame`, dan `hideTooltip()`); `FloatingBtn`, `MinBtn`, dan `HideBtn` dibungkus `track(...)`.
-- **Sinkron versi penuh:** `Window:GetVersion()` diperbaiki dari `"3.4.0"` ke `"3.6.3"` dan seluruh teks versi lama di `MenuLib.lua` disinkronkan.
+- **Sinkron versi penuh:** `Window:GetVersion()` diperbaiki dari `"3.4.0"` ke `"3.6.4"` dan seluruh teks versi lama di `MenuLib.lua` disinkronkan.
 
 ## v3.6.2 (Fix Visual Overlap Video Test HP: ClipsDescendants, Inner Stroke Color, QuickGrid Guard, ZIndex)
 - **Fix konten tembus di belakang `BottomDock`:** menambahkan `ClipsDescendants = true` dan `ZIndex = 2` pada kedua definisi `PagesHolder` serta `ClipsDescendants = true` / `ZIndex = 5` pada `TabContainer`.

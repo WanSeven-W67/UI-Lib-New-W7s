@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.6.3 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
+    MenuLib v3.6.4 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -887,18 +887,29 @@ function MenuLib:CreateWindow(config)
         end
     end
 
-    local function makeDraggable(handle, target)
-        local dragging, dragInput, dragStart, startPos
+    local function makeDraggable(handle, target, onTap)
+        local dragging, moved = false, false
+        local activeInput, dragInput, dragStart, startPos
+        local DRAG_THRESHOLD = 8
         track(handle.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
+                moved = false
+                activeInput = input
+                dragInput = input
                 dragStart = input.Position
                 startPos = target.Position
                 local endedConn
                 endedConn = input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End then
+                    if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+                        local wasMoved = moved
+                        local isCancel = input.UserInputState == Enum.UserInputState.Cancel
                         dragging = false
+                        activeInput = nil
                         if endedConn then endedConn:Disconnect() end
+                        if not wasMoved and not isCancel and type(onTap) == "function" then
+                            safeCall(onTap)
+                        end
                     end
                 end)
                 track(endedConn)
@@ -910,12 +921,17 @@ function MenuLib:CreateWindow(config)
             end
         end))
         track(UserInputService.InputChanged:Connect(function(input)
-            if input == dragInput and dragging and target.Parent then
+            if dragging and target.Parent and (input == dragInput or input == activeInput) then
                 local delta = input.Position - dragStart
-                target.Position = UDim2.new(
-                    startPos.X.Scale, startPos.X.Offset + delta.X,
-                    startPos.Y.Scale, startPos.Y.Offset + delta.Y
-                )
+                if not moved and delta.Magnitude >= DRAG_THRESHOLD then
+                    moved = true
+                end
+                if moved then
+                    target.Position = UDim2.new(
+                        startPos.X.Scale, startPos.X.Offset + delta.X,
+                        startPos.Y.Scale, startPos.Y.Offset + delta.Y
+                    )
+                end
             end
         end))
     end
@@ -1259,6 +1275,9 @@ function MenuLib:CreateWindow(config)
             TextColor3 = theme.Accent,
             Font = theme.FontBold,
             TextSize = 13,
+            Active = true,
+            AutoButtonColor = false,
+            ZIndex = 50,
             Parent = ScreenGui,
         })
         addCorner(FloatingBtn, 24)
@@ -1266,10 +1285,9 @@ function MenuLib:CreateWindow(config)
         bindTheme(FloatingBtn, "BackgroundColor3", "Header")
         bindTheme(FloatingBtn, "TextColor3", "Accent")
         bindTheme(fStroke, "Color", "Accent")
-        makeDraggable(FloatingBtn, FloatingBtn)
-        track(FloatingBtn.MouseButton1Click:Connect(function()
+        makeDraggable(FloatingBtn, FloatingBtn, function()
             Window:Toggle()
-        end))
+        end)
     end
 
     -- Navigation Area
@@ -1617,7 +1635,7 @@ function MenuLib:CreateWindow(config)
 
     local function buildConfigPayload()
         local data = {
-            _MenuLib_Version = "3.6.3",
+            _MenuLib_Version = "3.6.4",
             _MenuLib_Layout = Window.GetLayout and Window:GetLayout() or nil,
             _MenuLib_Style = styleName,
             _MenuLib_Columns = theme.Columns or 1,
@@ -4223,7 +4241,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.6.3",
+            version = "3.6.4",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -4232,7 +4250,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.6.3"
+        return "3.6.4"
     end
 
 
@@ -4650,7 +4668,7 @@ function MenuLib:CreateWindow(config)
     end
 
 
-    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.6.3) =====
+    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.6.4) =====
     local currentLayoutMode = (theme.Layout == "TopBar") and "TopTabs" or "SidebarLeft"
     local sidebarCollapsed = false
     local navTempConns = {}
@@ -5230,7 +5248,7 @@ function MenuLib:CreateWindow(config)
 
     function Window:ExportThemeJSON()
         local payload = {
-            _MenuLib_ThemeVersion = "3.6.3",
+            _MenuLib_ThemeVersion = "3.6.4",
             Style = styleName,
             Font = currentFontPresetName,
             Accent = serializeValue(theme.Accent),
