@@ -239,3 +239,17 @@ Daftar **210 ide konkret** untuk mengembangkan `MenuLib` secara bertahap tanpa b
 208. [ ] GitHub Actions untuk syntax check Luau (`selene` / `stylua`)
 209. [ ] Semantic Versioning & tag rilis GitHub
 210. [ ] Starter template repo terpisah untuk pengguna baru
+
+## Status Sinkronisasi (v3.6.0)
+- [x] `Active = true` di container utama & `ModalCursorUnlock` (PC cursor unlock)
+- [x] Guard `UserInputService:GetFocusedTextBox()` pada hotkey toggle & `Ctrl+K`
+- [x] `DeviceSafeInsets` & `IgnoreGuiInset = false` untuk safe area HP
+- [x] 6 Layout Live (`SidebarLeft`, `SidebarRight`, `TopTabs`, `BottomDock`, `TabDropdown`, `QuickGrid`)
+- [x] Sidebar ringkas HP (`SetSidebarCollapsed`) & Split View 2 kolom live (`SetColumns`)
+- [x] Fix `BottomDock` (`HorizontalAlignment.Left`) & reservasi `TitleLabel` saat `HeaderTabDD` aktif
+- [x] Ikon tab opsional (`ImageLabel` / `rbxassetid://`) & `AttachTooltip` (hover PC / tahan HP)
+- [x] Helper `bindHover`, `isAlive` (`IsDescendantOf`), `syncCanvas` (`AbsoluteContentSize`), & `ContextActionService` (`BindAction`)
+- [x] Auto-kontras teks (`getReadableTextColor`), `SetDropShadow`, `SetGlassBlur`, `SetWallpaper`, `SetUISound`, `SetFontPreset`, `SetLayerOpacity`
+- [x] `MenuLib:RegisterStyle`, `ExportThemeJSON`, `ImportThemeJSON`
+- [x] Save/Config lengkap: `_MenuLib_Version = "3.6.0"`, `PerGame`, `AutoLoad`, `SetAutoSave`, backup `.bak`, `Undo`, & `AddConfigTab`
+- [x] Validator otomatis `validate_menulib.py` & skrip uji in-game `test_menulib.lua`

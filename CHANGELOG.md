@@ -1,5 +1,26 @@
 # Changelog — MenuLib
 
+## v3.6.0 (Theme/Visual Upgrade + Full Save/Config + `test_menulib.lua`)
+- **Fix typo `theme.FontRegular` -> `theme.Font`** pada `TooltipLabel`.
+- **Auto-kontras teks (`getReadableTextColor`)**: warna teks tab aktif & menu dropdown otomatis gelap saat aksen terang (seperti `AmberGold`, `CloudSoft`, atau `Rainbow`).
+- **Efek visual & kustomisasi tema baru:** `Window:SetDropShadow(bool)`, `Window:SetGlassBlur(bool, size)`, `Window:SetWallpaper(assetId, transparency)`, `Window:SetUISound(bool, soundId)`, `Window:SetFontPreset(fontName)` (9 font preset), `Window:SetLayerOpacity(layer, opacity)`.
+- **Custom Theme Sharing:** `MenuLib:RegisterStyle(name, styleTable)`, `Window:ExportThemeJSON()`, `Window:ImportThemeJSON(jsonStr)`.
+- **Save/Config Lengkap:** `_MenuLib_Version = "3.6.0"`, backup `.bak` otomatis sebelum overwrite & fallback jika JSON korup, `config.PerGame = true` (pisah per `PlaceId`), `config.AutoLoad = true`, `Window:SetAutoSave(bool, name)` (debounce 2s), simpan penuh `Style`, `Layout`, `Columns`, `Font`, `SidebarCollapsed`, `Accent`, `Opacity`, `WinPos`, `WinSize`, `DropShadow`, `GlassBlur`.
+- **Tab Config siap pakai:** `Window:AddConfigTab(name?)` (input nama, dropdown daftar file, Save/Load/Delete, Auto Save, Undo, Reset, Export/Import JSON clipboard).
+- **Skrip uji in-game:** `test_menulib.lua` untuk pengujian otomatis di HP (Delta Android) & PC via F9 console.
+
+## v3.5.0 (HP & PC Precision Patch — All 20 Fixes)
+- **Input & Kontrol:** `Active = true` di `Main`, `Header`, `TabContainer`, `PagesHolder`, `HeaderTabMenu`, dan `QuickGridLauncher`; `ModalCursorUnlock` (`Modal = true` opsional via `config.UnlockMouse ~= false`) untuk bebasin kursor di game PC *first-person*; guard `UserInputService:GetFocusedTextBox()` di hotkey toggle & `Ctrl+K`; helper `bindHover` di tombol header/navigasi; `Window:BindAction(name, keyCode, cb, createTouchButton)` berbasis `ContextActionService` (otomatis unbind saat `Destroy()`).
+- **Layar, Safe Area & Layout:** `IgnoreGuiInset = false` + `ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets` (aman di `pcall`); reservasi lebar `TitleLabel` saat `HeaderTabDD` aktif (`-192` vs `-120`) + `TextTruncate`; fix `BottomDock` memakai `HorizontalAlignment.Left` agar tab paling kiri tidak terpotong; layout ke-6 `SidebarRight` + `Window:SetSidebarCollapsed(bool)`; live `Window:SetColumns(1 | 2)`.
+- **UX & Persistensi:** ikon opsional `CreateTab(tabName, iconId)` (`ImageLabel`); `Window:AttachTooltip(guiObj, text)` (PC hover + HP long-press `0.55s`); persistensi `_MenuLib_Layout`, `_MenuLib_Style`, dan `_MenuLib_Columns` di `SaveConfig`/`LoadConfig` dan `ExportConfigJSON`/`ImportConfigJSON`; snapshot & `Window:Undo()` sebelum `ResetFlags`/`LoadConfig`/`ImportConfigJSON`.
+- **Stabilitas & Validasi:** sinkronisasi `HeaderTabDD` satu jalur (`onTabSelectedHook`); `clearNavTempConns()` + `track(...)` untuk seluruh listener navigasi dinamis; guard `isAlive(inst)` (`IsDescendantOf(ScreenGui)`) pada loop `ColorCycle`/`Rainbow`; `TextWrapped = true` pada teks tab/menu/tile/tooltip; `syncCanvas(scrollFrame)` fallback berbasis `AbsoluteContentSize`; validator otomatis `validate_menulib.py`.
+
+## v3.4.0
+- **Fix urutan judul `AddCard`:** seluruh 13 `UIListLayout` sekarang memakai `SortOrder = Enum.SortOrder.LayoutOrder`, `cardTitle.LayoutOrder = -100`, dan auto-increment `LayoutOrder` untuk setiap elemen di dalam container sehingga judul **selalu di paling atas**.
+- **Fix `FontRole` & `UIStroke` sync:** atribut `FontRole` (`bold`/`semi`/`regular`) disimpan sebelum font diubah, sehingga pindah ke `CRT_Matrix`/`BloodEclipse` lalu kembali ke gaya lain tetap mempertahankan ketebalan huruf. Seluruh `UIStroke` di dalam window ikut menyesuaikan ketebalan & transparansi gaya aktif.
+- **5 Preset Tata Letak Live (`Window:SetLayout`):** `SidebarLeft`, `TopTabs`, `BottomDock`, `TabDropdown`, dan `QuickGrid` — langsung tersedia di dropdown `Layout (5)` pada `Window:AddThemeTab()`.
+- **Dropdown baru:** `AddActionDropdown(text, actions)` (menu aksi cepat) dan `AddSwatchDropdown(text, swatchMap, default, cb)` (dropdown dengan kotak warna preview).
+
 ## v3.3.0
 - **Fix Live Style Switch (`SetStyle`):** sekarang ikut mengubah `UICorner.CornerRadius` (sudut tajam `0px` vs bulat `18px`), ketebalan `UIStroke`, dan `Font` secara langsung — bukan cuma warnanya saja.
 - **Minimize vs Hide vs Kill GUI:**

@@ -1,8 +1,9 @@
 --[[
-    Contoh lengkap MenuLib v3.2.0
-    Menampilkan: 24 gaya karakter, 8 preset campuran warna,
-    warna otomatis (Auto Cycle & Rainbow), Multi-Instance Safe,
-    dan seluruh komponen terbaru.
+    Contoh lengkap MenuLib v3.6.0 (HP & PC Edition)
+    Menampilkan: 6 layout live, 24 gaya karakter + RegisterStyle,
+    9 font preset, auto-kontras, DropShadow, GlassBlur, Wallpaper,
+    Tooltip lintas platform, AutoSave/AutoLoad/PerGame, Undo,
+    AddThemeTab(), dan AddConfigTab().
 ]]
 
 -- URL raw GitHub repo kamu:
@@ -13,27 +14,35 @@ local RedBlue = MenuLib.ColorPresets.RedBlue
 
 local Win = MenuLib:CreateWindow({
     Title = "My Script Hub",
-    Subtitle = "v3.2.0",
+    Subtitle = "v3.6.0",
     Style = "CloudSoft",
     ColorPreset = "RedBlue",
     ToggleKey = Enum.KeyCode.RightControl,
     AutoScale = true,
     Resizable = true,
     Watermark = true,
+    UnlockMouse = true,
+    PerGame = true,
+    AutoLoad = false,
     ReducedMotion = false,
 })
 
--- Tab 1: Tombol & Toggle
-local MainTab = Win:CreateTab("Main")
+Win:SetDropShadow(true)
+
+-- Tab 1: Tombol & Toggle (dengan ikon opsional)
+local MainTab = Win:CreateTab("Main", "rbxassetid://6034509993")
 local Left = MainTab:AddCard("Tombol & Toggle", 1)
 
-Left:AddParagraph("MenuLib v3.2.0", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
+Left:AddParagraph("MenuLib v3.6.0", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
 Left:AddStatusBadge("Status", "READY", Color3.fromRGB(34, 197, 94))
 Left:AddDivider()
 
-Left:AddButton("Tombol Gradasi", function()
+local gBtn = Left:AddButton("Tombol Gradasi", function()
     Win:Notify({ Title = "Button", Content = "Tombol gradasi aktif!", Type = "Success", Duration = 2.5 })
 end, RedBlue)
+if gBtn and typeof(gBtn) == "Instance" then
+    Win:AttachTooltip(gBtn, "Hover di PC atau tahan di HP untuk melihat tooltip!")
+end
 
 Left:AddHoldButton("Hold Button (1.5s)", 1.5, function()
     Win:Notify({ Title = "Hold", Content = "Berhasil ditahan!", Type = "Info", Duration = 2 })
@@ -99,12 +108,13 @@ Acc:AddInput("Nama", "Ketik...", function(txt) print("Input:", txt) end, "inp_de
 Acc:AddNumberInput("Angka (1-100)", 1, 100, 10, function(n) print("Number:", n) end, "num_demo")
 Acc:AddKeybind("Hotkey (Esc = None)", Enum.KeyCode.G, function(k) print("Keybind:", k.Name) end, "key_demo")
 
--- Tab 3: Pengaturan Tema Otomatis (1 baris!)
+-- Tab 3 & 4: Tema & Config siap pakai (masing-masing 1 baris!)
 Win:AddThemeTab("Themes")
+Win:AddConfigTab("Config")
 
 Win:Notify({
-    Title = "MenuLib v" .. Win:GetVersion(),
-    Content = "Siap dipakai dengan 24 gaya & 8 preset warna!",
+    Title = "MenuLib v" .. Win:GetStats().version,
+    Content = "Siap dipakai: 6 layout, 24 gaya, tooltip & config lengkap!",
     Type = "Success",
     Duration = 3,
 })

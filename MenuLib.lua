@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.3.0 - Live Corner/Font Switch + Mobile Minimize/Hide/Floating Fix (Single-File Repo Edition)
+    MenuLib v3.6.0 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -524,8 +524,30 @@ end
 
 local function create(className, props, children)
     local inst = Instance.new(className)
+    local hasExplicitOrder = false
     for k, v in pairs(props or {}) do
+        if k == "LayoutOrder" then hasExplicitOrder = true end
         inst[k] = v
+    end
+    -- Preserve FontRole BEFORE SetStyle ever changes Font!
+    if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+        local f = inst.Font
+        if f == Enum.Font.GothamBold or f == Enum.Font.GothamBlack or f == Enum.Font.Arcade then
+            inst:SetAttribute("FontRole", "bold")
+        elseif f == Enum.Font.GothamSemibold then
+            inst:SetAttribute("FontRole", "semi")
+        else
+            inst:SetAttribute("FontRole", "regular")
+        end
+    end
+    -- Auto-increment LayoutOrder for siblings inside containers that use UIListLayout
+    if not hasExplicitOrder and inst:IsA("GuiObject") and inst.Parent then
+        local parent = inst.Parent
+        if parent:FindFirstChildOfClass("UIListLayout") then
+            local nextIdx = (parent:GetAttribute("_NextOrder") or 0) + 1
+            parent:SetAttribute("_NextOrder", nextIdx)
+            inst.LayoutOrder = nextIdx
+        end
     end
     for _, child in ipairs(children or {}) do
         child.Parent = inst
@@ -634,6 +656,33 @@ local function hasFS()
         and type(isfile) == "function"
 end
 
+MenuLib.FontPresets = {
+    Gotham = { Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold },
+    SourceSans = { Font = Enum.Font.SourceSans, FontBold = Enum.Font.SourceSansBold, FontSemi = Enum.Font.SourceSansSemibold },
+    RobotoMono = { Font = Enum.Font.RobotoMono, FontBold = Enum.Font.RobotoMono, FontSemi = Enum.Font.RobotoMono },
+    Code = { Font = Enum.Font.Code, FontBold = Enum.Font.Code, FontSemi = Enum.Font.Code },
+    Arcade = { Font = Enum.Font.Arcade, FontBold = Enum.Font.Arcade, FontSemi = Enum.Font.Arcade },
+    FredokaOne = { Font = Enum.Font.FredokaOne, FontBold = Enum.Font.FredokaOne, FontSemi = Enum.Font.FredokaOne },
+    Merriweather = { Font = Enum.Font.Merriweather, FontBold = Enum.Font.Merriweather, FontSemi = Enum.Font.Merriweather },
+    Oswald = { Font = Enum.Font.Oswald, FontBold = Enum.Font.Oswald, FontSemi = Enum.Font.Oswald },
+    Ubuntu = { Font = Enum.Font.Ubuntu, FontBold = Enum.Font.Ubuntu, FontSemi = Enum.Font.Ubuntu },
+}
+
+local function getReadableTextColor(bgColor)
+    if typeof(bgColor) ~= "Color3" then return Color3.new(1, 1, 1) end
+    local lum = (0.299 * bgColor.R) + (0.587 * bgColor.G) + (0.114 * bgColor.B)
+    return (lum > 0.62) and Color3.fromRGB(20, 22, 28) or Color3.new(1, 1, 1)
+end
+
+function MenuLib:RegisterStyle(name, styleTable)
+    if type(name) ~= "string" or name == "" or type(styleTable) ~= "table" then return false end
+    local base = {}
+    for k, v in pairs(MenuLib.Presets.Minimalist) do base[k] = v end
+    for k, v in pairs(styleTable) do base[k] = v end
+    MenuLib.Presets[name] = base
+    return true
+end
+
 function MenuLib:CreateWindow(config)
     config = config or {}
     if type(config) == "string" then
@@ -646,6 +695,9 @@ function MenuLib:CreateWindow(config)
     local slug = tostring(title):gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
     if slug == "" then slug = "Hub" end
     local configFolder = config.ConfigFolder or ("MenuLibConfigs/" .. slug)
+    if config.PerGame and game and game.PlaceId then
+        configFolder = configFolder .. "/place_" .. tostring(game.PlaceId)
+    end
     local toggleKey = config.ToggleKey or Enum.KeyCode.RightControl
     local theme = cloneTheme(styleName, config.Theme)
 
@@ -685,10 +737,14 @@ function MenuLib:CreateWindow(config)
     local ScreenGui = create("ScreenGui", {
         Name = guiName,
         ResetOnSpawn = false,
+        IgnoreGuiInset = false,
         DisplayOrder = 10 + openIndex,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         Parent = guiParent,
     })
+    pcall(function()
+        ScreenGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+    end)
 
     local Connections = {}
     local DestroyHooks = {}
@@ -702,6 +758,117 @@ function MenuLib:CreateWindow(config)
     local function track(conn)
         table.insert(Connections, conn)
         return conn
+    end
+
+    local function isAlive(inst)
+        return Alive and inst ~= nil and inst.Parent ~= nil and inst:IsDescendantOf(ScreenGui)
+    end
+
+    local function syncCanvas(scrollFrame)
+        if not isAlive(scrollFrame) or not scrollFrame:IsA("ScrollingFrame") then return end
+        local list = scrollFrame:FindFirstChildOfClass("UIListLayout") or scrollFrame:FindFirstChildOfClass("UIGridLayout")
+        if not list then return end
+        local function refresh()
+            if not isAlive(scrollFrame) then return end
+            local abs = list.AbsoluteContentSize
+            local dir = scrollFrame.ScrollingDirection
+            if dir == Enum.ScrollingDirection.X then
+                scrollFrame.CanvasSize = UDim2.fromOffset(abs.X + 12, 0)
+            elseif dir == Enum.ScrollingDirection.Y then
+                scrollFrame.CanvasSize = UDim2.fromOffset(0, abs.Y + 12)
+            else
+                scrollFrame.CanvasSize = UDim2.fromOffset(abs.X + 12, abs.Y + 12)
+            end
+        end
+        track(list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh))
+        task.defer(refresh)
+    end
+
+    local function bindHover(btn, normalRole, hoverRole)
+        if not btn or not btn:IsA("GuiButton") then return end
+        track(btn.MouseEnter:Connect(function()
+            if not isAlive(btn) then return end
+            local c = theme[hoverRole or "ElementHover"] or theme.Accent
+            tween(btn, 0.12, { BackgroundColor3 = c })
+        end))
+        track(btn.MouseLeave:Connect(function()
+            if not isAlive(btn) then return end
+            local c = theme[normalRole or "Element"] or theme.Element
+            tween(btn, 0.12, { BackgroundColor3 = c })
+        end))
+    end
+
+    -- Undo snapshot stack for Config/ResetFlags
+    local UndoHistory = {}
+    local function pushUndoSnapshot(label)
+        local snap = {}
+        for k, v in pairs(Flags) do
+            snap[k] = v
+        end
+        table.insert(UndoHistory, { label = label or "change", flags = snap })
+        if #UndoHistory > 10 then
+            table.remove(UndoHistory, 1)
+        end
+    end
+
+    -- ContextActionService registry (auto-unbound on Destroy)
+    local BoundActions = {}
+    local ContextActionService = nil
+    pcall(function() ContextActionService = game:GetService("ContextActionService") end)
+    table.insert(DestroyHooks, function()
+        if ContextActionService then
+            for _, actName in ipairs(BoundActions) do
+                pcall(function() ContextActionService:UnbindAction(actName) end)
+            end
+        end
+        BoundActions = {}
+    end)
+
+    -- Shared cross-platform Tooltip (PC hover + Mobile long-press)
+    local TooltipFrame = create("Frame", {
+        Name = "MenuLibTooltip",
+        Size = UDim2.fromOffset(180, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = theme.Card,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 95,
+        Active = false,
+        Parent = ScreenGui,
+    })
+    addCorner(TooltipFrame, 6)
+    addStroke(TooltipFrame, theme.Accent, 1, 0.25)
+    create("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = TooltipFrame })
+    local TooltipLabel = create("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = theme.Text,
+        Font = theme.Font,
+        TextSize = 11,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 96,
+        Parent = TooltipFrame,
+    })
+    bindTheme(TooltipFrame, "BackgroundColor3", "Card")
+    bindTheme(TooltipLabel, "TextColor3", "Text")
+
+    local function showTooltipAt(pos, tipText)
+        if not isAlive(TooltipFrame) or not tipText or tipText == "" then return end
+        TooltipLabel.Text = tostring(tipText)
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+        local x = math.clamp(pos.X + 12, 8, math.max(8, vp.X - 196))
+        local y = math.clamp(pos.Y + 12, 8, math.max(8, vp.Y - 64))
+        TooltipFrame.Position = UDim2.fromOffset(x, y)
+        TooltipFrame.Visible = true
+    end
+    local function hideTooltip()
+        if TooltipFrame and TooltipFrame.Parent then
+            TooltipFrame.Visible = false
+        end
     end
 
     local function bindTheme(inst, prop, role, transformFn)
@@ -823,8 +990,85 @@ function MenuLib:CreateWindow(config)
         Position = UDim2.new(0.5, -winW / 2 + cascadeOffset, 0.5, -winH / 2 + cascadeOffset),
         BackgroundColor3 = theme.Bg,
         BorderSizePixel = 0,
+        Active = true,
         ClipsDescendants = true,
         Parent = ScreenGui,
+    })
+    -- Invisible Modal button to unlock mouse cursor on PC first-person/shift-lock games
+    local currentFontPresetName = "Gotham"
+    local dropShadowEnabled = false
+    local glassBlurEnabled = false
+    local autoSaveEnabled = false
+    local autoSaveName = "default"
+    local autoSaveToken = 0
+
+    -- Soft outer Drop Shadow frame behind Main
+    local DropShadowFrame = create("Frame", {
+        Name = "MenuLibDropShadow",
+        Size = UDim2.fromOffset(winW + 16, winH + 16),
+        Position = UDim2.new(0.5, -winW / 2 + cascadeOffset - 8, 0.5, -winH / 2 + cascadeOffset - 8),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 0.65,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 0,
+        Parent = ScreenGui,
+    })
+    addCorner(DropShadowFrame, theme.CornerRadius + 6)
+    track(Main:GetPropertyChangedSignal("Position"):Connect(function()
+        DropShadowFrame.Position = UDim2.new(
+            Main.Position.X.Scale, Main.Position.X.Offset - 8,
+            Main.Position.Y.Scale, Main.Position.Y.Offset - 8
+        )
+    end))
+    track(Main:GetPropertyChangedSignal("Size"):Connect(function()
+        DropShadowFrame.Size = UDim2.fromOffset(Main.Size.X.Offset + 16, Main.Size.Y.Offset + 16)
+    end))
+    track(Main:GetPropertyChangedSignal("Visible"):Connect(function()
+        DropShadowFrame.Visible = dropShadowEnabled and Main.Visible
+    end))
+
+    local WallpaperImage = create("ImageLabel", {
+        Name = "MenuLibWallpaper",
+        Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundTransparency = 1,
+        Image = "",
+        ImageTransparency = 0.86,
+        ScaleType = Enum.ScaleType.Crop,
+        Visible = false,
+        ZIndex = 0,
+        Parent = Main,
+    })
+
+    local GlassBlurObj = nil
+    table.insert(DestroyHooks, function()
+        if GlassBlurObj and GlassBlurObj.Parent then
+            pcall(function() GlassBlurObj:Destroy() end)
+        end
+        GlassBlurObj = nil
+    end)
+
+    local uiSoundEnabled = false
+    local uiSoundObj = nil
+    table.insert(DestroyHooks, function()
+        if uiSoundObj and uiSoundObj.Parent then
+            pcall(function() uiSoundObj:Destroy() end)
+        end
+        uiSoundObj = nil
+    end)
+
+    local ModalUnlockBtn = create("TextButton", {
+        Name = "ModalCursorUnlock",
+        Size = UDim2.fromOffset(0, 0),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        Modal = config.UnlockMouse ~= false,
+        Active = false,
+        Visible = true,
+        ZIndex = 0,
+        Parent = Main,
     })
     addCorner(Main, theme.CornerRadius)
     bindTheme(Main, "BackgroundColor3", "Bg")
@@ -862,6 +1106,7 @@ function MenuLib:CreateWindow(config)
         Size = UDim2.new(1, 0, 0, theme.HeaderHeight),
         BackgroundColor3 = theme.Header,
         BorderSizePixel = 0,
+        Active = true,
         Parent = Main,
     })
     addCorner(Header, theme.CornerRadius)
@@ -1041,7 +1286,7 @@ function MenuLib:CreateWindow(config)
             VerticalAlignment = Enum.VerticalAlignment.Center,
             Padding = UDim.new(0, 6),
             Parent = TabContainer,
-        })
+         SortOrder = Enum.SortOrder.LayoutOrder, })
         create("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = TabContainer })
 
         PagesHolder = create("Frame", {
@@ -1068,7 +1313,7 @@ function MenuLib:CreateWindow(config)
         bindTheme(TabContainer, "BackgroundColor3", "Sidebar")
         local sbStroke = addStroke(TabContainer, theme.Stroke, 1, math.min(theme.StrokeTransparency + 0.15, 0.9))
         bindTheme(sbStroke, "Color", "Stroke")
-        create("UIListLayout", { Padding = UDim.new(0, 5), Parent = TabContainer })
+        create("UIListLayout", { Padding = UDim.new(0, 5), Parent = TabContainer , SortOrder = Enum.SortOrder.LayoutOrder })
         create("UIPadding", {
             PaddingTop = UDim.new(0, 8),
             PaddingBottom = UDim.new(0, 8),
@@ -1116,10 +1361,25 @@ function MenuLib:CreateWindow(config)
                 else
                     desc.CornerRadius = UDim.new(0, theme.ElementRadius)
                 end
+            elseif desc:IsA("UIStroke") and desc ~= mainStroke then
+                desc.Thickness = math.max(1, theme.StrokeThickness * 0.85)
+                desc.Transparency = math.min(theme.StrokeTransparency + 0.15, 0.88)
             elseif desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
-                if desc.Font == Enum.Font.GothamBold or desc.Font == Enum.Font.GothamBlack or desc.Font == Enum.Font.Arcade then
+                local role = desc:GetAttribute("FontRole")
+                if not role then
+                    local f = desc.Font
+                    if f == Enum.Font.GothamBold or f == Enum.Font.GothamBlack or f == Enum.Font.Arcade then
+                        role = "bold"
+                    elseif f == Enum.Font.GothamSemibold then
+                        role = "semi"
+                    else
+                        role = "regular"
+                    end
+                    desc:SetAttribute("FontRole", role)
+                end
+                if role == "bold" then
                     desc.Font = theme.FontBold
-                elseif desc.Font == Enum.Font.GothamSemibold then
+                elseif role == "semi" then
                     desc.Font = theme.FontSemi
                 else
                     desc.Font = theme.Font
@@ -1140,7 +1400,7 @@ function MenuLib:CreateWindow(config)
         for i, t in ipairs(Window.Tabs) do
             if i == Window.CurrentTabIndex then
                 t.Button.BackgroundColor3 = theme.Accent
-                t.Button.TextColor3 = Color3.new(1, 1, 1)
+                t.Button.TextColor3 = getReadableTextColor(theme.Accent)
             else
                 t.Button.BackgroundColor3 = theme.Element
                 t.Button.TextColor3 = theme.Muted
@@ -1187,6 +1447,10 @@ function MenuLib:CreateWindow(config)
             Window.Visible = state
         end
         Main.Visible = Window.Visible
+        if ModalUnlockBtn and ModalUnlockBtn.Parent then
+            ModalUnlockBtn.Visible = Window.Visible and (config.UnlockMouse ~= false)
+        end
+        if not Window.Visible then hideTooltip() end
     end
 
     function Window:Destroy()
@@ -1319,21 +1583,102 @@ function MenuLib:CreateWindow(config)
         return configFolder .. "/" .. safe .. ".json"
     end
 
-    function Window:SaveConfig(name)
-        if not hasFS() then
-            Window:Notify({ Title = "Config", Content = "Executor tidak mendukung writefile/readfile.", Duration = 3 })
-            return false, "no_fs"
-        end
-        ensureConfigFolder()
-        local data = {}
+    local function buildConfigPayload()
+        local data = {
+            _MenuLib_Version = "3.6.0",
+            _MenuLib_Layout = Window.GetLayout and Window:GetLayout() or nil,
+            _MenuLib_Style = styleName,
+            _MenuLib_Columns = theme.Columns or 1,
+            _MenuLib_Font = currentFontPresetName,
+            _MenuLib_SidebarCollapsed = Window.GetSidebarCollapsed and Window:GetSidebarCollapsed() or false,
+            _MenuLib_Accent = serializeValue(theme.Accent),
+            _MenuLib_Opacity = Main.BackgroundTransparency,
+            _MenuLib_WinPos = { Main.Position.X.Scale, Main.Position.X.Offset, Main.Position.Y.Scale, Main.Position.Y.Offset },
+            _MenuLib_WinSize = { Main.Size.X.Offset, Main.Size.Y.Offset },
+            _MenuLib_DropShadow = dropShadowEnabled == true,
+            _MenuLib_GlassBlur = glassBlurEnabled == true,
+        }
         for k, v in pairs(Flags) do
             data[k] = serializeValue(v)
         end
+        return data
+    end
+
+    local function applyConfigPayload(data)
+        if data._MenuLib_Style and MenuLib.Presets[data._MenuLib_Style] then
+            safeCall(Window.SetStyle, Window, data._MenuLib_Style)
+        end
+        if data._MenuLib_Font and Window.SetFontPreset then
+            safeCall(Window.SetFontPreset, Window, data._MenuLib_Font)
+        end
+        if data._MenuLib_Accent then
+            local ac = deserializeValue(data._MenuLib_Accent)
+            if typeof(ac) == "Color3" then
+                safeCall(Window.SetAccent, Window, ac)
+            end
+        end
+        if data._MenuLib_SidebarCollapsed ~= nil and Window.SetSidebarCollapsed then
+            safeCall(Window.SetSidebarCollapsed, Window, data._MenuLib_SidebarCollapsed == true)
+        end
+        if data._MenuLib_Layout and Window.SetLayout then
+            safeCall(Window.SetLayout, Window, data._MenuLib_Layout)
+        end
+        if data._MenuLib_Columns and Window.SetColumns then
+            safeCall(Window.SetColumns, Window, tonumber(data._MenuLib_Columns) or 1)
+        end
+        if type(data._MenuLib_Opacity) == "number" and Window.SetOpacity then
+            safeCall(Window.SetOpacity, Window, 1 - data._MenuLib_Opacity)
+        end
+        if type(data._MenuLib_WinPos) == "table" and #data._MenuLib_WinPos == 4 then
+            Main.Position = UDim2.new(data._MenuLib_WinPos[1], data._MenuLib_WinPos[2], data._MenuLib_WinPos[3], data._MenuLib_WinPos[4])
+        end
+        if type(data._MenuLib_WinSize) == "table" and #data._MenuLib_WinSize == 2 then
+            local w = math.max(tonumber(data._MenuLib_WinSize[1]) or 420, 300)
+            local h = math.max(tonumber(data._MenuLib_WinSize[2]) or 300, 220)
+            Main.Size = UDim2.fromOffset(w, h)
+        end
+        if data._MenuLib_DropShadow ~= nil and Window.SetDropShadow then
+            safeCall(Window.SetDropShadow, Window, data._MenuLib_DropShadow == true)
+        end
+        if data._MenuLib_GlassBlur ~= nil and Window.SetGlassBlur then
+            safeCall(Window.SetGlassBlur, Window, data._MenuLib_GlassBlur == true)
+        end
+        for k, v in pairs(data) do
+            if string.sub(tostring(k), 1, 9) ~= "_MenuLib_" then
+                local decoded = deserializeValue(v)
+                Flags[k] = decoded
+                local ctrl = FlagControllers[k]
+                if ctrl and ctrl.Set then
+                    safeCall(ctrl.Set, ctrl, decoded)
+                end
+            end
+        end
+    end
+
+    function Window:SaveConfig(name, silent)
+        if not hasFS() then
+            if not silent then
+                Window:Notify({ Title = "Config", Content = "Executor tidak mendukung writefile/readfile.", Duration = 3 })
+            end
+            return false, "no_fs"
+        end
+        ensureConfigFolder()
+        local targetPath = configPath(name)
+        -- Backup previous valid file to .bak before overwriting
+        if isfile(targetPath) then
+            local rOk, prev = pcall(readfile, targetPath)
+            if rOk and type(prev) == "string" and prev ~= "" then
+                pcall(writefile, targetPath .. ".bak", prev)
+            end
+        end
+        local data = buildConfigPayload()
         local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data)
         if not ok then return false, encoded end
-        local wOk, wErr = pcall(writefile, configPath(name), encoded)
+        local wOk, wErr = pcall(writefile, targetPath, encoded)
         if wOk then
-            Window:Notify({ Title = "Config Saved", Content = "Tersimpan: " .. tostring(name or "default"), Duration = 2.5 })
+            if not silent then
+                Window:Notify({ Title = "Config Saved", Content = "Tersimpan: " .. tostring(name or "default"), Duration = 2.5 })
+            end
             return true
         end
         return false, wErr
@@ -1352,15 +1697,15 @@ function MenuLib:CreateWindow(config)
         local ok, raw = pcall(readfile, path)
         if not ok then return false, raw end
         local dOk, data = pcall(HttpService.JSONDecode, HttpService, raw)
-        if not dOk or type(data) ~= "table" then return false, "bad_json" end
-        for k, v in pairs(data) do
-            local decoded = deserializeValue(v)
-            Flags[k] = decoded
-            local ctrl = FlagControllers[k]
-            if ctrl and ctrl.Set then
-                safeCall(ctrl.Set, ctrl, decoded)
+        if (not dOk or type(data) ~= "table") and isfile(path .. ".bak") then
+            local bOk, bRaw = pcall(readfile, path .. ".bak")
+            if bOk then
+                dOk, data = pcall(HttpService.JSONDecode, HttpService, bRaw)
             end
         end
+        if not dOk or type(data) ~= "table" then return false, "bad_json" end
+        pushUndoSnapshot("ConfigLoad")
+        applyConfigPayload(data)
         Window:Notify({ Title = "Config Loaded", Content = "Dimuat: " .. tostring(name or "default"), Duration = 2.5 })
         return true
     end
@@ -1422,30 +1767,48 @@ function MenuLib:CreateWindow(config)
             Duration = 2.2,
         })
     end)
-    CloseBtn.MouseButton1Click:Connect(function()
+    bindHover(HideBtn, "Element", "ElementHover")
+    bindHover(MinBtn, "Element", "ElementHover")
+    track(CloseBtn.MouseButton1Click:Connect(function()
         Window:Destroy()
-    end)
+    end))
 
     track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-        if not gameProcessed and input.KeyCode == toggleKey then
+        if not gameProcessed and not UserInputService:GetFocusedTextBox() and input.KeyCode == toggleKey then
             Window:Toggle()
         end
     end))
 
     -- Tab Builder
-    function Window:CreateTab(tabName)
+    local onTabSelectedHook = nil
+    function Window:CreateTab(tabName, iconId)
         local isTop = theme.Layout == "TopBar"
+        local hasIcon = type(iconId) == "string" and iconId ~= ""
         local TabBtn = create("TextButton", {
             Size = isTop and UDim2.new(0, 96, 0, 24) or UDim2.new(1, 0, 0, 32),
             BackgroundColor3 = theme.Element,
-            Text = tabName,
+            Text = hasIcon and ("   " .. tabName) or tabName,
             TextColor3 = theme.Muted,
             Font = theme.FontSemi,
             TextSize = 12,
+            TextWrapped = true,
             AutoButtonColor = false,
             Parent = TabContainer,
         })
         addCorner(TabBtn, theme.ElementRadius)
+        TabBtn:SetAttribute("TabLabel", tabName)
+        if hasIcon then
+            local iconImg = create("ImageLabel", {
+                Name = "TabIcon",
+                Size = UDim2.fromOffset(16, 16),
+                Position = UDim2.new(0, 8, 0.5, -8),
+                BackgroundTransparency = 1,
+                Image = iconId,
+                ImageColor3 = theme.Text,
+                Parent = TabBtn,
+            })
+            bindTheme(iconImg, "ImageColor3", "Text")
+        end
 
         local Page = create("ScrollingFrame", {
             Name = tabName .. "_Page",
@@ -1470,7 +1833,7 @@ function MenuLib:CreateWindow(config)
                 BackgroundTransparency = 1,
                 Parent = Page,
             })
-            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = LeftCol })
+            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = LeftCol , SortOrder = Enum.SortOrder.LayoutOrder })
 
             local RightCol = create("Frame", {
                 Size = UDim2.new(0.5, -5, 0, 0),
@@ -1479,11 +1842,11 @@ function MenuLib:CreateWindow(config)
                 BackgroundTransparency = 1,
                 Parent = Page,
             })
-            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = RightCol })
+            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = RightCol , SortOrder = Enum.SortOrder.LayoutOrder })
 
             columns = { LeftCol, RightCol }
         else
-            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = Page })
+            create("UIListLayout", { Padding = UDim.new(0, 7), Parent = Page , SortOrder = Enum.SortOrder.LayoutOrder })
             create("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8), Parent = Page })
             columns = { Page }
         end
@@ -1496,11 +1859,24 @@ function MenuLib:CreateWindow(config)
                 tween(t.Button, 0.14, { BackgroundColor3 = theme.Element, TextColor3 = theme.Muted })
             end
             Page.Visible = true
-            tween(TabBtn, 0.14, { BackgroundColor3 = theme.Accent, TextColor3 = Color3.new(1, 1, 1) })
+            tween(TabBtn, 0.14, { BackgroundColor3 = theme.Accent, TextColor3 = getReadableTextColor(theme.Accent) })
+            if onTabSelectedHook then
+                safeCall(onTabSelectedHook, tabIndex, tabName)
+            end
         end
 
-        TabBtn.MouseButton1Click:Connect(selectTab)
-        table.insert(Window.Tabs, { Button = TabBtn, Page = Page })
+        track(TabBtn.MouseButton1Click:Connect(selectTab))
+        track(TabBtn.MouseEnter:Connect(function()
+            if Window.CurrentTabIndex ~= tabIndex and isAlive(TabBtn) then
+                tween(TabBtn, 0.12, { BackgroundColor3 = theme.ElementHover or theme.Card })
+            end
+        end))
+        track(TabBtn.MouseLeave:Connect(function()
+            if Window.CurrentTabIndex ~= tabIndex and isAlive(TabBtn) then
+                tween(TabBtn, 0.12, { BackgroundColor3 = theme.Element })
+            end
+        end))
+        table.insert(Window.Tabs, { Button = TabBtn, Page = Page, Name = tabName, Icon = iconId, Select = selectTab, Columns = columns })
         if #Window.Tabs == 1 then selectTab() end
 
         local nextCol = 1
@@ -1572,7 +1948,7 @@ function MenuLib:CreateWindow(config)
                 bindTheme(box, "BackgroundColor3", "Card")
                 local pStroke = addStroke(box, theme.Stroke, 1, math.min(theme.StrokeTransparency + 0.15, 0.9))
                 bindTheme(pStroke, "Color", "Stroke")
-                create("UIListLayout", { Padding = UDim.new(0, 3), Parent = box })
+                create("UIListLayout", { Padding = UDim.new(0, 3), Parent = box , SortOrder = Enum.SortOrder.LayoutOrder })
                 create("UIPadding", {
                     PaddingTop = UDim.new(0, 8),
                     PaddingBottom = UDim.new(0, 8),
@@ -1995,7 +2371,7 @@ function MenuLib:CreateWindow(config)
                     Parent = wrapper,
                 })
                 bindTheme(scroll, "ScrollBarImageColor3", "Accent")
-                create("UIListLayout", { Padding = UDim.new(0, 3), Parent = scroll })
+                create("UIListLayout", { Padding = UDim.new(0, 3), Parent = scroll , SortOrder = Enum.SortOrder.LayoutOrder })
 
                 local visibleCount = 0
                 local function applyWrapperSize()
@@ -2831,7 +3207,7 @@ function MenuLib:CreateWindow(config)
                 })
                 addCorner(row, theme.ElementRadius)
                 bindTheme(row, "BackgroundColor3", "Element")
-                create("UIListLayout", { Padding = UDim.new(0, 6), Parent = row })
+                create("UIListLayout", { Padding = UDim.new(0, 6), Parent = row , SortOrder = Enum.SortOrder.LayoutOrder })
                 create("UIPadding", {
                     PaddingTop = UDim.new(0, 7),
                     PaddingBottom = UDim.new(0, 7),
@@ -2861,7 +3237,7 @@ function MenuLib:CreateWindow(config)
                     FillDirection = Enum.FillDirection.Horizontal,
                     Padding = UDim.new(0, 6),
                     Parent = btnHolder,
-                })
+                 SortOrder = Enum.SortOrder.LayoutOrder, })
 
                 local buttons = {}
                 local function refreshButtons()
@@ -3468,7 +3844,7 @@ function MenuLib:CreateWindow(config)
                     Visible = open,
                     Parent = holder,
                 })
-                create("UIListLayout", { Padding = UDim.new(0, 6), Parent = body })
+                create("UIListLayout", { Padding = UDim.new(0, 6), Parent = body , SortOrder = Enum.SortOrder.LayoutOrder })
                 create("UIPadding", {
                     PaddingBottom = UDim.new(0, 8),
                     PaddingLeft = UDim.new(0, 8),
@@ -3485,7 +3861,179 @@ function MenuLib:CreateWindow(config)
                 return attachElements(body)
             end
 
+
+            function Container:AddActionDropdown(text, actions)
+                actions = actions or {}
+                local expanded = false
+                local wrapper = create("Frame", {
+                    Size = UDim2.new(1, 0, 0, theme.ElementHeight),
+                    BackgroundColor3 = theme.Element,
+                    ClipsDescendants = true,
+                    Parent = parentContainer,
+                })
+                addCorner(wrapper, theme.ElementRadius)
+                bindTheme(wrapper, "BackgroundColor3", "Element")
+
+                local hdr = create("TextButton", {
+                    Size = UDim2.new(1, 0, 0, theme.ElementHeight),
+                    BackgroundTransparency = 1,
+                    Text = "  " .. tostring(text or "Actions") .. "  v",
+                    TextColor3 = theme.Text,
+                    Font = theme.FontSemi,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = wrapper,
+                })
+                bindTheme(hdr, "TextColor3", "Text")
+
+                local list = create("Frame", {
+                    Size = UDim2.new(1, -12, 0, 0),
+                    Position = UDim2.fromOffset(6, theme.ElementHeight + 4),
+                    BackgroundTransparency = 1,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    Parent = wrapper,
+                })
+                create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+
+                for i, act in ipairs(actions) do
+                    local b = create("TextButton", {
+                        Size = UDim2.new(1, 0, 0, 26),
+                        LayoutOrder = i,
+                        BackgroundColor3 = theme.Card,
+                        Text = tostring(act.Name or ("Action " .. i)),
+                        TextColor3 = theme.Text,
+                        Font = theme.Font,
+                        TextSize = 11,
+                        Parent = list,
+                    })
+                    addCorner(b, 5)
+                    b.MouseButton1Click:Connect(function()
+                        expanded = false
+                        wrapper.Size = UDim2.new(1, 0, 0, theme.ElementHeight)
+                        safeCall(act.Callback)
+                    end)
+                end
+
+                hdr.MouseButton1Click:Connect(function()
+                    expanded = not expanded
+                    local h = theme.ElementHeight
+                    if expanded and #actions > 0 then
+                        h = theme.ElementHeight + 10 + (#actions * 30)
+                    end
+                    wrapper.Size = UDim2.new(1, 0, 0, h)
+                end)
+                return wrapper
+            end
+
+            function Container:AddSwatchDropdown(text, swatchMap, defaultName, callback, flag)
+                swatchMap = swatchMap or {}
+                local names = {}
+                for k in pairs(swatchMap) do table.insert(names, k) end
+                table.sort(names)
+                local selected = defaultName or names[1] or "None"
+                local fKey = makeFlagKey(flag, "swatch_" .. tostring(text))
+                Flags[fKey] = selected
+                local expanded = false
+
+                local wrapper = create("Frame", {
+                    Size = UDim2.new(1, 0, 0, theme.ElementHeight),
+                    BackgroundColor3 = theme.Element,
+                    ClipsDescendants = true,
+                    Parent = parentContainer,
+                })
+                addCorner(wrapper, theme.ElementRadius)
+                bindTheme(wrapper, "BackgroundColor3", "Element")
+
+                local hdr = create("TextButton", {
+                    Size = UDim2.new(1, 0, 0, theme.ElementHeight),
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    Parent = wrapper,
+                })
+                local previewDot = create("Frame", {
+                    Size = UDim2.fromOffset(14, 14),
+                    Position = UDim2.new(0, 10, 0.5, -7),
+                    BackgroundColor3 = swatchMap[selected] or theme.Accent,
+                    Parent = hdr,
+                })
+                addCorner(previewDot, 4)
+
+                local lbl = create("TextLabel", {
+                    Size = UDim2.new(1, -44, 1, 0),
+                    Position = UDim2.fromOffset(32, 0),
+                    BackgroundTransparency = 1,
+                    Text = tostring(text or "Color") .. ": " .. tostring(selected),
+                    TextColor3 = theme.Text,
+                    Font = theme.Font,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = hdr,
+                })
+                bindTheme(lbl, "TextColor3", "Text")
+
+                local scroll = create("ScrollingFrame", {
+                    Size = UDim2.new(1, -12, 0, 110),
+                    Position = UDim2.fromOffset(6, theme.ElementHeight + 4),
+                    BackgroundTransparency = 1,
+                    ScrollBarThickness = 2,
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    Parent = wrapper,
+                })
+                create("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
+
+                for i, name in ipairs(names) do
+                    local col = swatchMap[name]
+                    local rowBtn = create("TextButton", {
+                        Size = UDim2.new(1, -4, 0, 26),
+                        LayoutOrder = i,
+                        BackgroundColor3 = theme.Card,
+                        Text = "",
+                        Parent = scroll,
+                    })
+                    addCorner(rowBtn, 5)
+                    local sw = create("Frame", {
+                        Size = UDim2.fromOffset(14, 14),
+                        Position = UDim2.new(0, 8, 0.5, -7),
+                        BackgroundColor3 = col,
+                        Parent = rowBtn,
+                    })
+                    addCorner(sw, 4)
+                    create("TextLabel", {
+                        Size = UDim2.new(1, -34, 1, 0),
+                        Position = UDim2.fromOffset(28, 0),
+                        BackgroundTransparency = 1,
+                        Text = name,
+                        TextColor3 = theme.Text,
+                        Font = theme.Font,
+                        TextSize = 11,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        Parent = rowBtn,
+                    })
+                    rowBtn.MouseButton1Click:Connect(function()
+                        selected = name
+                        Flags[fKey] = name
+                        previewDot.BackgroundColor3 = col
+                        lbl.Text = tostring(text or "Color") .. ": " .. tostring(selected)
+                        expanded = false
+                        wrapper.Size = UDim2.new(1, 0, 0, theme.ElementHeight)
+                        safeCall(callback, name, col)
+                    end)
+                end
+
+                hdr.MouseButton1Click:Connect(function()
+                    expanded = not expanded
+                    wrapper.Size = UDim2.new(1, 0, 0, expanded and (theme.ElementHeight + 120) or theme.ElementHeight)
+                end)
+
+                local api = {}
+                function api:Get() return selected end
+                FlagControllers[fKey] = api
+                return api
+            end
+
             return Container
+
 
 
 
@@ -3513,7 +4061,7 @@ function MenuLib:CreateWindow(config)
             local cStroke = addStroke(card, theme.Stroke, 1, math.min(theme.StrokeTransparency + 0.15, 0.9))
             bindTheme(cStroke, "Color", "Stroke")
 
-            create("UIListLayout", { Padding = UDim.new(0, 6), Parent = card })
+            create("UIListLayout", { Padding = UDim.new(0, 6), Parent = card , SortOrder = Enum.SortOrder.LayoutOrder })
             create("UIPadding", {
                 PaddingTop = UDim.new(0, 8),
                 PaddingBottom = UDim.new(0, 8),
@@ -3524,6 +4072,7 @@ function MenuLib:CreateWindow(config)
 
             if titleText and titleText ~= "" then
                 local cardTitle = create("TextLabel", {
+                    LayoutOrder = -100,
                     Size = UDim2.new(1, 0, 0, 18),
                     BackgroundTransparency = 1,
                     Text = string.upper(titleText),
@@ -3606,6 +4155,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:ResetFlags()
+        pushUndoSnapshot("ResetFlags")
         for k in pairs(Flags) do
             local ctrl = FlagControllers[k]
             if ctrl and ctrl.Set then
@@ -3620,10 +4170,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:ExportConfigJSON()
-        local data = {}
-        for k, v in pairs(Flags) do
-            data[k] = serializeValue(v)
-        end
+        local data = buildConfigPayload()
         local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data)
         if ok then return encoded end
         return nil
@@ -3632,14 +4179,8 @@ function MenuLib:CreateWindow(config)
     function Window:ImportConfigJSON(jsonStr)
         local ok, data = pcall(HttpService.JSONDecode, HttpService, tostring(jsonStr or ""))
         if not ok or type(data) ~= "table" then return false, "bad_json" end
-        for k, v in pairs(data) do
-            local decoded = deserializeValue(v)
-            Flags[k] = decoded
-            local ctrl = FlagControllers[k]
-            if ctrl and ctrl.Set then
-                safeCall(ctrl.Set, ctrl, decoded)
-            end
-        end
+        pushUndoSnapshot("ConfigImport")
+        applyConfigPayload(data)
         return true
     end
 
@@ -3647,7 +4188,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.3.0",
+            version = "3.6.0",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -3656,7 +4197,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.3.0"
+        return "3.4.0"
     end
 
 
@@ -3918,7 +4459,7 @@ function MenuLib:CreateWindow(config)
             ZIndex = 72,
             Parent = box,
         })
-        create("UIListLayout", { Padding = UDim.new(0, 4), Parent = list })
+        create("UIListLayout", { Padding = UDim.new(0, 4), Parent = list , SortOrder = Enum.SortOrder.LayoutOrder })
 
         local commands = {
             { name = "Toggle Watermark", run = function() Window:SetWatermark(not Watermark.Visible) end },
@@ -3988,7 +4529,7 @@ function MenuLib:CreateWindow(config)
     end
 
     track(UserInputService.InputBegan:Connect(function(input, gp)
-        if not gp and input.KeyCode == Enum.KeyCode.K and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+        if not gp and not UserInputService:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.K and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
             Window:OpenCommandPalette()
         end
     end))
@@ -4027,6 +4568,7 @@ function MenuLib:CreateWindow(config)
         local t = 0
         local acc = 0
         ColorCycleConn = track(RunService.RenderStepped:Connect(function(dt)
+            if not isAlive(Main) then stopColorLoops() return end
             t += dt * spd
             acc += dt
             if acc < 0.05 then return end -- hemat performa (~20Hz)
@@ -4052,6 +4594,7 @@ function MenuLib:CreateWindow(config)
         local hue = 0
         local acc = 0
         RainbowConn = track(RunService.RenderStepped:Connect(function(dt)
+            if not isAlive(Main) then stopColorLoops() return end
             hue = (hue + dt * spd) % 1
             acc += dt
             if acc < 0.05 then return end
@@ -4070,6 +4613,409 @@ function MenuLib:CreateWindow(config)
         end))
     end
 
+
+    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.5.0) =====
+    local currentLayoutMode = (theme.Layout == "TopBar") and "TopTabs" or "SidebarLeft"
+    local sidebarCollapsed = false
+    local navTempConns = {}
+    local function clearNavTempConns()
+        for _, c in ipairs(navTempConns) do
+            if c and c.Connected then c:Disconnect() end
+        end
+        navTempConns = {}
+    end
+    table.insert(DestroyHooks, clearNavTempConns)
+
+    -- Active = true on main scrolling areas so drags/clicks never bleed to camera
+    if TabContainer then TabContainer.Active = true; syncCanvas(TabContainer) end
+    if PagesHolder then PagesHolder.Active = true end
+
+    -- Responsive Header TabDropdown button (shown only in TabDropdown layout)
+    local HeaderTabDD = create("TextButton", {
+        Name = "HeaderTabDropdown",
+        Size = UDim2.fromOffset(78, 22),
+        Position = UDim2.new(1, -174, 0.5, -11),
+        BackgroundColor3 = theme.Element,
+        Text = "Tabs v",
+        TextColor3 = theme.Text,
+        Font = theme.FontSemi,
+        TextSize = 11,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Visible = false,
+        ZIndex = 15,
+        Parent = Header,
+    })
+    addCorner(HeaderTabDD, 5)
+    bindTheme(HeaderTabDD, "BackgroundColor3", "Element")
+    bindTheme(HeaderTabDD, "TextColor3", "Text")
+    bindHover(HeaderTabDD, "Element", "ElementHover")
+
+    local HeaderTabMenu = create("Frame", {
+        Name = "HeaderTabMenu",
+        Size = UDim2.fromOffset(132, 0),
+        Position = UDim2.new(1, -174, 0, theme.HeaderHeight + 2),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = theme.Card,
+        Visible = false,
+        Active = true,
+        ZIndex = 45,
+        Parent = Main,
+    })
+    addCorner(HeaderTabMenu, 6)
+    addStroke(HeaderTabMenu, theme.Accent, 1, 0.35)
+    create("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, Parent = HeaderTabMenu })
+    create("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = HeaderTabMenu })
+
+    -- QuickGrid Launcher Panel (shown only in QuickGrid layout)
+    local QuickGridFrame = create("ScrollingFrame", {
+        Name = "QuickGridLauncher",
+        Size = UDim2.new(1, -16, 1, -(theme.HeaderHeight + 16)),
+        Position = UDim2.fromOffset(8, theme.HeaderHeight + 8),
+        BackgroundTransparency = 1,
+        ScrollBarThickness = 2,
+        Active = true,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        Visible = false,
+        Parent = Main,
+    })
+    create("UIGridLayout", {
+        CellSize = UDim2.new(0.5, -5, 0, 68),
+        CellPadding = UDim2.fromOffset(8, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = QuickGridFrame,
+    })
+    syncCanvas(QuickGridFrame)
+
+    local QuickBackBtn = create("TextButton", {
+        Name = "QuickBackBtn",
+        Size = UDim2.fromOffset(96, 24),
+        Position = UDim2.fromOffset(10, theme.HeaderHeight + 6),
+        BackgroundColor3 = theme.Element,
+        Text = "< Kembali",
+        TextColor3 = theme.Accent,
+        Font = theme.FontBold,
+        TextSize = 11,
+        Visible = false,
+        ZIndex = 12,
+        Parent = Main,
+    })
+    addCorner(QuickBackBtn, 6)
+    bindTheme(QuickBackBtn, "BackgroundColor3", "Element")
+    bindTheme(QuickBackBtn, "TextColor3", "Accent")
+    bindHover(QuickBackBtn, "Element", "ElementHover")
+
+    local function syncHeaderDropdownLabel()
+        local cur = Window.Tabs[Window.CurrentTabIndex]
+        if cur then
+            local lbl = cur.Name or cur.Button.Text
+            HeaderTabDD.Text = tostring(lbl) .. " v"
+        else
+            HeaderTabDD.Text = "Tabs v"
+        end
+    end
+
+    onTabSelectedHook = function()
+        syncHeaderDropdownLabel()
+    end
+
+    local function selectTabByIndex(idx)
+        local t = Window.Tabs[idx]
+        if not t then return end
+        if t.Select then
+            t.Select()
+        else
+            Window.CurrentTabIndex = idx
+            for _, obj in ipairs(Window.Tabs) do
+                obj.Page.Visible = false
+                tween(obj.Button, 0.14, { BackgroundColor3 = theme.Element, TextColor3 = theme.Muted })
+            end
+            t.Page.Visible = true
+            tween(t.Button, 0.14, { BackgroundColor3 = theme.Accent, TextColor3 = getReadableTextColor(theme.Accent) })
+            syncHeaderDropdownLabel()
+        end
+    end
+
+    local function rebuildDynamicNav()
+        clearNavTempConns()
+        for _, ch in ipairs(HeaderTabMenu:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        for _, ch in ipairs(QuickGridFrame:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        for i, t in ipairs(Window.Tabs) do
+            local labelText = t.Name or t.Button.Text
+            local isActive = (i == Window.CurrentTabIndex)
+            local mBtn = create("TextButton", {
+                Size = UDim2.new(1, 0, 0, 26),
+                LayoutOrder = i,
+                BackgroundColor3 = isActive and theme.Accent or theme.Element,
+                Text = labelText,
+                TextColor3 = isActive and getReadableTextColor(theme.Accent) or theme.Text,
+                Font = theme.FontSemi,
+                TextSize = 11,
+                TextWrapped = true,
+                ZIndex = 46,
+                Parent = HeaderTabMenu,
+            })
+            addCorner(mBtn, 5)
+            table.insert(navTempConns, mBtn.MouseButton1Click:Connect(function()
+                HeaderTabMenu.Visible = false
+                selectTabByIndex(i)
+            end))
+
+            local qTile = create("TextButton", {
+                LayoutOrder = i,
+                BackgroundColor3 = theme.Card,
+                Text = labelText,
+                TextColor3 = isActive and theme.Accent or theme.Text,
+                Font = theme.FontBold,
+                TextSize = 13,
+                TextWrapped = true,
+                Parent = QuickGridFrame,
+            })
+            addCorner(qTile, theme.ElementRadius)
+            addStroke(qTile, theme.Accent, isActive and 1.6 or 1, isActive and 0.1 or 0.55)
+            if type(t.Icon) == "string" and t.Icon ~= "" then
+                create("ImageLabel", {
+                    Size = UDim2.fromOffset(18, 18),
+                    Position = UDim2.new(0.5, -9, 0, 8),
+                    BackgroundTransparency = 1,
+                    Image = t.Icon,
+                    ImageColor3 = theme.Accent,
+                    Parent = qTile,
+                })
+            end
+            table.insert(navTempConns, qTile.MouseButton1Click:Connect(function()
+                QuickGridFrame.Visible = false
+                QuickBackBtn.Visible = true
+                PagesHolder.Visible = true
+                selectTabByIndex(i)
+            end))
+        end
+        syncHeaderDropdownLabel()
+    end
+
+    track(HeaderTabDD.MouseButton1Click:Connect(function()
+        rebuildDynamicNav()
+        HeaderTabMenu.Visible = not HeaderTabMenu.Visible
+    end))
+
+    track(QuickBackBtn.MouseButton1Click:Connect(function()
+        QuickBackBtn.Visible = false
+        PagesHolder.Visible = false
+        rebuildDynamicNav()
+        QuickGridFrame.Visible = true
+    end))
+
+    local function applyTitleReserve(isDropdownShown)
+        TitleLabel.Size = isDropdownShown and UDim2.new(1, -192, 1, 0) or UDim2.new(1, -120, 1, 0)
+    end
+
+    function Window:SetLayout(layoutMode)
+        currentLayoutMode = layoutMode or "SidebarLeft"
+        HeaderTabMenu.Visible = false
+        HeaderTabDD.Visible = false
+        QuickGridFrame.Visible = false
+        QuickBackBtn.Visible = false
+        applyTitleReserve(false)
+
+        local tcList = TabContainer:FindFirstChildOfClass("UIListLayout")
+        local h = theme.HeaderHeight
+        local sw = sidebarCollapsed and 46 or 132
+
+        if currentLayoutMode == "SidebarLeft" then
+            TabContainer.Visible = true
+            TabContainer.Size = UDim2.new(0, sw, 1, -(h + 16))
+            TabContainer.Position = UDim2.fromOffset(8, h + 8)
+            TabContainer.ScrollingDirection = Enum.ScrollingDirection.Y
+            TabContainer.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            if tcList then
+                tcList.FillDirection = Enum.FillDirection.Vertical
+                tcList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tcList.VerticalAlignment = Enum.VerticalAlignment.Top
+            end
+            for _, t in ipairs(Window.Tabs) do
+                t.Button.Size = UDim2.new(1, 0, 0, 32)
+                t.Button.Text = sidebarCollapsed and string.sub(t.Name or t.Button.Text, 1, 2) or (t.Name or t.Button.Text)
+            end
+            PagesHolder.Visible = true
+            PagesHolder.Size = UDim2.new(1, -(sw + 24), 1, -(h + 16))
+            PagesHolder.Position = UDim2.fromOffset(sw + 16, h + 8)
+
+        elseif currentLayoutMode == "SidebarRight" then
+            TabContainer.Visible = true
+            TabContainer.Size = UDim2.new(0, sw, 1, -(h + 16))
+            TabContainer.Position = UDim2.new(1, -(sw + 8), 0, h + 8)
+            TabContainer.ScrollingDirection = Enum.ScrollingDirection.Y
+            TabContainer.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            if tcList then
+                tcList.FillDirection = Enum.FillDirection.Vertical
+                tcList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tcList.VerticalAlignment = Enum.VerticalAlignment.Top
+            end
+            for _, t in ipairs(Window.Tabs) do
+                t.Button.Size = UDim2.new(1, 0, 0, 32)
+                t.Button.Text = sidebarCollapsed and string.sub(t.Name or t.Button.Text, 1, 2) or (t.Name or t.Button.Text)
+            end
+            PagesHolder.Visible = true
+            PagesHolder.Size = UDim2.new(1, -(sw + 24), 1, -(h + 16))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 8)
+
+        elseif currentLayoutMode == "TopTabs" then
+            TabContainer.Visible = true
+            TabContainer.Size = UDim2.new(1, -16, 0, 34)
+            TabContainer.Position = UDim2.fromOffset(8, h + 6)
+            TabContainer.ScrollingDirection = Enum.ScrollingDirection.X
+            TabContainer.AutomaticCanvasSize = Enum.AutomaticSize.X
+            if tcList then
+                tcList.FillDirection = Enum.FillDirection.Horizontal
+                tcList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tcList.VerticalAlignment = Enum.VerticalAlignment.Center
+            end
+            for _, t in ipairs(Window.Tabs) do
+                t.Button.Size = UDim2.new(0, 96, 0, 24)
+                t.Button.Text = t.Name or t.Button.Text
+            end
+            PagesHolder.Visible = true
+            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 52))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 44)
+
+        elseif currentLayoutMode == "BottomDock" then
+            TabContainer.Visible = true
+            TabContainer.Size = UDim2.new(1, -24, 0, 36)
+            TabContainer.Position = UDim2.new(0, 12, 1, -44)
+            TabContainer.ScrollingDirection = Enum.ScrollingDirection.X
+            TabContainer.AutomaticCanvasSize = Enum.AutomaticSize.X
+            if tcList then
+                tcList.FillDirection = Enum.FillDirection.Horizontal
+                -- Left alignment prevents Roblox from clipping the leftmost tab on overflow
+                tcList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tcList.VerticalAlignment = Enum.VerticalAlignment.Center
+            end
+            for _, t in ipairs(Window.Tabs) do
+                t.Button.Size = UDim2.new(0, 92, 0, 26)
+                t.Button.Text = t.Name or t.Button.Text
+            end
+            PagesHolder.Visible = true
+            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 58))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 8)
+
+        elseif currentLayoutMode == "TabDropdown" then
+            TabContainer.Visible = false
+            HeaderTabDD.Visible = true
+            applyTitleReserve(true)
+            rebuildDynamicNav()
+            PagesHolder.Visible = true
+            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 16))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 8)
+
+        elseif currentLayoutMode == "QuickGrid" then
+            TabContainer.Visible = false
+            rebuildDynamicNav()
+            QuickGridFrame.Visible = true
+            QuickBackBtn.Visible = false
+            PagesHolder.Visible = false
+            PagesHolder.Size = UDim2.new(1, -16, 1, -(h + 44))
+            PagesHolder.Position = UDim2.fromOffset(8, h + 36)
+        end
+    end
+
+    function Window:SetSidebarCollapsed(collapsed)
+        sidebarCollapsed = collapsed == true
+        if currentLayoutMode == "SidebarLeft" or currentLayoutMode == "SidebarRight" then
+            Window:SetLayout(currentLayoutMode)
+        end
+        return sidebarCollapsed
+    end
+
+    function Window:SetColumns(colCount)
+        local n = (tonumber(colCount) == 2) and 2 or 1
+        theme.Columns = n
+        for _, t in ipairs(Window.Tabs) do
+            if t.Columns and #t.Columns == 2 then
+                local c1, c2 = t.Columns[1], t.Columns[2]
+                if n == 2 then
+                    c1.Size = UDim2.new(0.5, -5, 0, 0)
+                    c1.Position = UDim2.fromOffset(0, 0)
+                    c2.Size = UDim2.new(0.5, -5, 0, 0)
+                    c2.Position = UDim2.new(0.5, 5, 0, 0)
+                    c2.Visible = true
+                else
+                    c1.Size = UDim2.new(1, 0, 0, 0)
+                    c1.Position = UDim2.fromOffset(0, 0)
+                    c2.Visible = false
+                end
+            end
+        end
+        return n
+    end
+
+    function Window:GetLayout()
+        return currentLayoutMode
+    end
+
+    function Window:Undo()
+        local last = table.remove(UndoHistory)
+        if not last then
+            Window:Notify({ Title = "Undo", Content = "Tidak ada riwayat untuk dibatalkan.", Duration = 2 })
+            return false
+        end
+        for k, v in pairs(last.flags) do
+            Flags[k] = v
+            local ctrl = FlagControllers[k]
+            if ctrl and ctrl.Set then
+                safeCall(ctrl.Set, ctrl, v)
+            end
+        end
+        Window:Notify({ Title = "Undo", Content = "Kembali sebelum: " .. tostring(last.label), Duration = 2 })
+        return true
+    end
+
+    function Window:BindAction(actionName, keyCode, callback, createTouchButton)
+        if not ContextActionService or type(actionName) ~= "string" then return false end
+        local fullName = "MenuLib_" .. actionName
+        pcall(function() ContextActionService:UnbindAction(fullName) end)
+        local ok = pcall(function()
+            ContextActionService:BindAction(fullName, function(_, state)
+                if state == Enum.UserInputState.Begin and not UserInputService:GetFocusedTextBox() then
+                    safeCall(callback)
+                end
+                return Enum.ContextActionResult.Pass
+            end, createTouchButton == true, keyCode)
+        end)
+        if ok then table.insert(BoundActions, fullName) end
+        return ok
+    end
+
+    function Window:AttachTooltip(guiObj, tipText)
+        if not guiObj or not tipText or tipText == "" then return end
+        track(guiObj.MouseEnter:Connect(function()
+            local p = UserInputService:GetMouseLocation()
+            showTooltipAt(p, tipText)
+        end))
+        track(guiObj.MouseLeave:Connect(hideTooltip))
+        local pressToken = 0
+        track(guiObj.InputBegan:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.Touch then
+                pressToken += 1
+                local my = pressToken
+                task.delay(0.55, function()
+                    if my == pressToken and isAlive(guiObj) then
+                        showTooltipAt(inp.Position, tipText)
+                    end
+                end)
+            end
+        end))
+        track(guiObj.InputEnded:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.Touch then
+                pressToken += 1
+                hideTooltip()
+            end
+        end))
+    end
+
     function Window:AddThemeTab(tabName)
         local tTab = Window:CreateTab(tabName or "Themes")
         local styleNames = {}
@@ -4082,6 +5028,20 @@ function MenuLib:CreateWindow(config)
 
         local customA = Color3.fromRGB(59, 130, 246)
         local customB = Color3.fromRGB(239, 68, 68)
+
+        tTab:AddSection("Tata Letak (Live)")
+        tTab:AddDropdown("Layout (6)", { "SidebarLeft", "SidebarRight", "TopTabs", "BottomDock", "TabDropdown", "QuickGrid" }, currentLayoutMode, function(lMode)
+            Window:SetLayout(lMode)
+        end)
+        tTab:AddToggle("Sidebar Ringkas (HP)", sidebarCollapsed, function(on)
+            Window:SetSidebarCollapsed(on)
+        end)
+        tTab:AddDropdown("Kolom Halaman", { "1 Kolom", "2 Kolom (PC)" }, (theme.Columns == 2) and "2 Kolom (PC)" or "1 Kolom", function(opt)
+            Window:SetColumns(opt == "2 Kolom (PC)" and 2 or 1)
+        end)
+        tTab:AddButton("Undo Config / Reset Terakhir", function()
+            Window:Undo()
+        end)
 
         tTab:AddSection("Gaya & Preset Warna")
         tTab:AddDropdown("Gaya Karakter (24)", styleNames, styleName, function(chosen)
@@ -4111,6 +5071,227 @@ function MenuLib:CreateWindow(config)
             Window:SetGradientAccent(customA, customB, false)
         end)
         return tTab
+    end
+
+    function Window:GetSidebarCollapsed()
+        return sidebarCollapsed
+    end
+
+    function Window:SetDropShadow(enabled)
+        dropShadowEnabled = enabled == true
+        DropShadowFrame.Visible = dropShadowEnabled and Main.Visible
+        return dropShadowEnabled
+    end
+
+    function Window:SetGlassBlur(enabled, blurSize)
+        glassBlurEnabled = enabled == true
+        local Lighting = nil
+        pcall(function() Lighting = game:GetService("Lighting") end)
+        if not Lighting then return false end
+        if glassBlurEnabled then
+            if not GlassBlurObj or not GlassBlurObj.Parent then
+                pcall(function()
+                    GlassBlurObj = Instance.new("BlurEffect")
+                    GlassBlurObj.Name = "MenuLibBlur_" .. slug
+                    GlassBlurObj.Parent = Lighting
+                end)
+            end
+            if GlassBlurObj then
+                GlassBlurObj.Size = tonumber(blurSize) or 10
+                GlassBlurObj.Enabled = Main.Visible
+            end
+        elseif GlassBlurObj then
+            GlassBlurObj.Enabled = false
+        end
+        return glassBlurEnabled
+    end
+
+    function Window:SetWallpaper(assetId, transparency)
+        local id = tostring(assetId or "")
+        if id == "" then
+            WallpaperImage.Visible = false
+            WallpaperImage.Image = ""
+            return false
+        end
+        WallpaperImage.Image = id
+        WallpaperImage.ImageTransparency = math.clamp(tonumber(transparency) or 0.86, 0, 1)
+        WallpaperImage.Visible = true
+        return true
+    end
+
+    function Window:SetUISound(enabled, soundId)
+        uiSoundEnabled = enabled == true
+        if uiSoundEnabled and (not uiSoundObj or not uiSoundObj.Parent) then
+            local ss = nil
+            pcall(function() ss = game:GetService("SoundService") end)
+            if ss then
+                pcall(function()
+                    uiSoundObj = Instance.new("Sound")
+                    uiSoundObj.Name = "MenuLibClickSFX"
+                    uiSoundObj.SoundId = soundId or "rbxassetid://6895079853"
+                    uiSoundObj.Volume = 0.28
+                    uiSoundObj.Parent = ss
+                end)
+            end
+        elseif uiSoundObj and soundId then
+            uiSoundObj.SoundId = soundId
+        end
+        return uiSoundEnabled
+    end
+
+    function Window:PlayUISound()
+        if uiSoundEnabled and uiSoundObj and uiSoundObj.Parent then
+            pcall(function() uiSoundObj:Play() end)
+        end
+    end
+
+    function Window:SetFontPreset(fontName)
+        local fp = MenuLib.FontPresets[fontName]
+        if not fp then return false end
+        currentFontPresetName = fontName
+        theme.Font = fp.Font
+        theme.FontBold = fp.FontBold
+        theme.FontSemi = fp.FontSemi
+        applyThemeRefresh()
+        return true
+    end
+
+    function Window:SetLayerOpacity(layer, opacity)
+        local tr = math.clamp(1 - (tonumber(opacity) or 1), 0, 0.92)
+        if layer == "Main" then
+            Main.BackgroundTransparency = tr
+        elseif layer == "Header" then
+            Header.BackgroundTransparency = tr
+        elseif layer == "Sidebar" and TabContainer then
+            TabContainer.BackgroundTransparency = tr
+        elseif layer == "Card" then
+            for _, d in ipairs(Main:GetDescendants()) do
+                if d:IsA("Frame") and d.Name == "Card" then
+                    d.BackgroundTransparency = tr
+                end
+            end
+        end
+        return 1 - tr
+    end
+
+    function Window:ExportThemeJSON()
+        local payload = {
+            _MenuLib_ThemeVersion = "3.6.0",
+            Style = styleName,
+            Font = currentFontPresetName,
+            Accent = serializeValue(theme.Accent),
+            Stroke = serializeValue(theme.Stroke),
+            Bg = serializeValue(theme.Bg),
+            Header = serializeValue(theme.Header),
+            Card = serializeValue(theme.Card),
+            Element = serializeValue(theme.Element),
+            Text = serializeValue(theme.Text),
+            Muted = serializeValue(theme.Muted),
+            CornerRadius = theme.CornerRadius,
+            ElementRadius = theme.ElementRadius,
+        }
+        local ok, encoded = pcall(HttpService.JSONEncode, HttpService, payload)
+        return ok and encoded or nil
+    end
+
+    function Window:ImportThemeJSON(jsonStr)
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, tostring(jsonStr or ""))
+        if not ok or type(data) ~= "table" then return false, "bad_json" end
+        for _, key in ipairs({ "Accent", "Stroke", "Bg", "Header", "Card", "Element", "Text", "Muted" }) do
+            if data[key] then
+                local c = deserializeValue(data[key])
+                if typeof(c) == "Color3" then theme[key] = c end
+            end
+        end
+        if type(data.CornerRadius) == "number" then theme.CornerRadius = data.CornerRadius end
+        if type(data.ElementRadius) == "number" then theme.ElementRadius = data.ElementRadius end
+        if data.Font and MenuLib.FontPresets[data.Font] then
+            Window:SetFontPreset(data.Font)
+        else
+            applyThemeRefresh()
+        end
+        return true
+    end
+
+    function Window:SetAutoSave(enabled, name)
+        autoSaveEnabled = enabled == true
+        if name and name ~= "" then autoSaveName = tostring(name) end
+        return autoSaveEnabled
+    end
+
+    function Window:TriggerAutoSave()
+        if not autoSaveEnabled or not hasFS() then return end
+        autoSaveToken += 1
+        local myToken = autoSaveToken
+        task.delay(2.0, function()
+            if myToken == autoSaveToken and Alive then
+                Window:SaveConfig(autoSaveName, true)
+            end
+        end)
+    end
+
+    function Window:AddConfigTab(tabName)
+        local cTab = Window:CreateTab(tabName or "Config")
+        local cfgName = autoSaveName or "default"
+        local jsonBuf = ""
+
+        cTab:AddSection("Manajemen Config (" .. configFolder .. ")")
+        cTab:AddInput("Nama Config", cfgName, function(val)
+            if val and val ~= "" then cfgName = val end
+        end)
+        local list = Window:ListConfigs()
+        if #list == 0 then list = { "default" } end
+        cTab:AddDropdown("Daftar Config", list, list[1], function(chosen)
+            cfgName = chosen
+        end)
+        cTab:AddButton("Save Config", function()
+            Window:SaveConfig(cfgName)
+        end)
+        cTab:AddButton("Load Config", function()
+            Window:LoadConfig(cfgName)
+        end)
+        cTab:AddButton("Delete Config", function()
+            Window:DeleteConfig(cfgName)
+        end)
+        cTab:AddToggle("Auto Save (Debounce 2s)", autoSaveEnabled, function(on)
+            Window:SetAutoSave(on, cfgName)
+        end)
+
+        cTab:AddSection("Backup & JSON")
+        cTab:AddButton("Undo Perubahan Terakhir", function()
+            Window:Undo()
+        end)
+        cTab:AddButton("Reset Flags", function()
+            Window:ResetFlags()
+        end)
+        cTab:AddButton("Export JSON (Clipboard)", function()
+            local j = Window:ExportConfigJSON()
+            if j and type(setclipboard) == "function" then
+                pcall(setclipboard, j)
+                Window:Notify({ Title = "Export", Content = "JSON disalin ke clipboard.", Duration = 2.5 })
+            elseif j then
+                jsonBuf = j
+                Window:Notify({ Title = "Export", Content = "JSON siap (" .. #j .. " byte).", Duration = 2.5 })
+            end
+        end)
+        cTab:AddInput("Paste JSON untuk Import", "", function(txt)
+            jsonBuf = txt
+        end)
+        cTab:AddButton("Import JSON", function()
+            if jsonBuf ~= "" then
+                local ok = Window:ImportConfigJSON(jsonBuf)
+                Window:Notify({ Title = "Import", Content = ok and "Config JSON berhasil dimuat." or "JSON tidak valid.", Duration = 2.5 })
+            end
+        end)
+        return cTab
+    end
+
+    if config.AutoLoad then
+        task.defer(function()
+            if Alive and hasFS() then
+                Window:LoadConfig(config.AutoLoadName or "default")
+            end
+        end)
     end
 
     return Window
