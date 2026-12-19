@@ -240,7 +240,7 @@ Daftar **210 ide konkret** untuk mengembangkan `MenuLib` secara bertahap tanpa b
 209. [ ] Semantic Versioning & tag rilis GitHub
 210. [ ] Starter template repo terpisah untuk pengguna baru
 
-## Status Sinkronisasi (v3.6.0)
+## Status Sinkronisasi (v3.6.1)
 - [x] `Active = true` di container utama & `ModalCursorUnlock` (PC cursor unlock)
 - [x] Guard `UserInputService:GetFocusedTextBox()` pada hotkey toggle & `Ctrl+K`
 - [x] `DeviceSafeInsets` & `IgnoreGuiInset = false` untuk safe area HP
@@ -251,5 +251,5 @@ Daftar **210 ide konkret** untuk mengembangkan `MenuLib` secara bertahap tanpa b
 - [x] Helper `bindHover`, `isAlive` (`IsDescendantOf`), `syncCanvas` (`AbsoluteContentSize`), & `ContextActionService` (`BindAction`)
 - [x] Auto-kontras teks (`getReadableTextColor`), `SetDropShadow`, `SetGlassBlur`, `SetWallpaper`, `SetUISound`, `SetFontPreset`, `SetLayerOpacity`
 - [x] `MenuLib:RegisterStyle`, `ExportThemeJSON`, `ImportThemeJSON`
-- [x] Save/Config lengkap: `_MenuLib_Version = "3.6.0"`, `PerGame`, `AutoLoad`, `SetAutoSave`, backup `.bak`, `Undo`, & `AddConfigTab`
+- [x] Save/Config lengkap: `_MenuLib_Version = "3.6.1"`, `PerGame`, `AutoLoad`, `SetAutoSave`, backup `.bak`, `Undo`, & `AddConfigTab`
 - [x] Validator otomatis `validate_menulib.py` & skrip uji in-game `test_menulib.lua`

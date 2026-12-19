@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.6.0 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
+    MenuLib v3.6.1 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -760,6 +760,14 @@ function MenuLib:CreateWindow(config)
         return conn
     end
 
+    local function bindTheme(inst, prop, role, transformFn)
+        table.insert(ThemeBindings, { inst = inst, prop = prop, role = role, fn = transformFn })
+        if inst and inst.Parent then
+            local val = theme[role]
+            inst[prop] = transformFn and transformFn(val, theme) or val
+        end
+    end
+
     local function isAlive(inst)
         return Alive and inst ~= nil and inst.Parent ~= nil and inst:IsDescendantOf(ScreenGui)
     end
@@ -868,14 +876,6 @@ function MenuLib:CreateWindow(config)
     local function hideTooltip()
         if TooltipFrame and TooltipFrame.Parent then
             TooltipFrame.Visible = false
-        end
-    end
-
-    local function bindTheme(inst, prop, role, transformFn)
-        table.insert(ThemeBindings, { inst = inst, prop = prop, role = role, fn = transformFn })
-        if inst and inst.Parent then
-            local val = theme[role]
-            inst[prop] = transformFn and transformFn(val, theme) or val
         end
     end
 
@@ -1585,7 +1585,7 @@ function MenuLib:CreateWindow(config)
 
     local function buildConfigPayload()
         local data = {
-            _MenuLib_Version = "3.6.0",
+            _MenuLib_Version = "3.6.1",
             _MenuLib_Layout = Window.GetLayout and Window:GetLayout() or nil,
             _MenuLib_Style = styleName,
             _MenuLib_Columns = theme.Columns or 1,
@@ -4188,7 +4188,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.6.0",
+            version = "3.6.1",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -5176,7 +5176,7 @@ function MenuLib:CreateWindow(config)
 
     function Window:ExportThemeJSON()
         local payload = {
-            _MenuLib_ThemeVersion = "3.6.0",
+            _MenuLib_ThemeVersion = "3.6.1",
             Style = styleName,
             Font = currentFontPresetName,
             Accent = serializeValue(theme.Accent),

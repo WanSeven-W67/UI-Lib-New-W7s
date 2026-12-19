@@ -1,5 +1,9 @@
 # Changelog — MenuLib
 
+## v3.6.1 (Hotfix Forward-Reference `bindTheme` + Validator Scope Check)
+- **Fix crash `CreateWindow` baris `855` (`attempt to call a nil value`):** memindahkan deklarasi `local function bindTheme(...)` ke atas `TooltipFrame` sebelum baris `bindTheme(TooltipFrame, ...)` dan `bindTheme(TooltipLabel, ...)` dipanggil.
+- **Upgrade `validate_menulib.py`:** menambahkan pemindai otomatis *forward-reference* untuk mendeteksi seluruh `local function` yang dipanggil sebelum baris deklarasinya.
+
 ## v3.6.0 (Theme/Visual Upgrade + Full Save/Config + `test_menulib.lua`)
 - **Fix typo `theme.FontRegular` -> `theme.Font`** pada `TooltipLabel`.
 - **Auto-kontras teks (`getReadableTextColor`)**: warna teks tab aktif & menu dropdown otomatis gelap saat aksen terang (seperti `AmberGold`, `CloudSoft`, atau `Rainbow`).

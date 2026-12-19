@@ -121,7 +121,7 @@ def main():
 
     src = MENU.read_text(encoding="utf-8")
     required_checks = [
-        ("v3.6.0 header", "MenuLib v3.6.0"),
+        ("v3.6.1 header", "MenuLib v3.6.1"),
         ("No theme.FontRegular typo", "theme.FontRegular" not in src),
         ("getReadableTextColor helper", "local function getReadableTextColor("),
         ("MenuLib:RegisterStyle", "function MenuLib:RegisterStyle("),
@@ -138,9 +138,9 @@ def main():
         ("AutoLoad startup", "config.AutoLoad"),
         ("SetAutoSave API", "function Window:SetAutoSave("),
         ("AddConfigTab API", "function Window:AddConfigTab("),
-        ("Schema version 3.6.0", '_MenuLib_Version = "3.6.0"'),
+        ("Schema version 3.6.1", '_MenuLib_Version = "3.6.1"'),
         ("Backup .bak support", '".bak"'),
-        ("GetStats version 3.6.0", 'version = "3.6.0"'),
+        ("GetStats version 3.6.1", 'version = "3.6.1"'),
         ("Active = true", "Active = true"),
         ("ModalCursorUnlock", "ModalCursorUnlock"),
         ("GetFocusedTextBox guard", "UserInputService:GetFocusedTextBox()"),
@@ -171,6 +171,29 @@ def main():
         print(f"[{'PASS' if ok else 'FAIL'}] {label}")
         if not ok:
             failures.append(label)
+
+
+    # Forward-reference check: no local function called before its first declaration
+    src_lines = src.splitlines()
+    local_defs = {}
+    for ln_i, ln_txt in enumerate(src_lines, 1):
+        m = re.match(r"^\s*local function (\w+)\s*\(", ln_txt)
+        if m:
+            local_defs.setdefault(m.group(1), []).append(ln_i)
+    fwd_issues = []
+    for fn_name, dlines in sorted(local_defs.items()):
+        first_def = dlines[0]
+        pat = re.compile(r"\b" + re.escape(fn_name) + r"\s*\(")
+        for ln_i in range(1, first_def):
+            ln_txt = src_lines[ln_i - 1]
+            if ln_txt.strip().startswith("--"):
+                continue
+            if pat.search(ln_txt) and f"local function {fn_name}" not in ln_txt:
+                fwd_issues.append(f"{fn_name}() at L{ln_i} before def L{first_def}")
+    ok_fwd = len(fwd_issues) == 0
+    print(f"[{'PASS' if ok_fwd else 'FAIL'}] Zero forward-reference local calls" + ("" if ok_fwd else f" ({fwd_issues})"))
+    if not ok_fwd:
+        failures.extend(fwd_issues)
 
     if failures:
         print(f"\nFAILED ({len(failures)} checks): {failures}")
