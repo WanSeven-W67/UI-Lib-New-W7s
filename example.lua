@@ -1,24 +1,21 @@
 --[[
-    Contoh lengkap MenuLib v3.0.0
-    Menampilkan gradasi dinamis (Merah -> Biru), border menyala saat hover/ON,
-    animasi bounce knob, Command Palette (Ctrl+K), Modal Confirm/Prompt,
-    dan semua command utama.
+    Contoh lengkap MenuLib v3.2.0
+    Menampilkan: 24 gaya karakter, 8 preset campuran warna,
+    warna otomatis (Auto Cycle & Rainbow), Multi-Instance Safe,
+    dan seluruh komponen terbaru.
 ]]
 
--- Saat sudah di-upload ke GitHub, ganti baris ini dengan:
--- local MenuLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/USERNAME/REPO/main/MenuLib.lua"))()
+-- URL raw GitHub repo kamu:
+-- local MenuLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/WanSeven-W67/UI-Lib-New-W7s/main/MenuLib.lua"))()
 local MenuLib = require(script.Parent.MenuLib)
 
-local RedBlue = {
-    From = Color3.fromRGB(239, 68, 68),
-    To = Color3.fromRGB(59, 130, 246),
-}
+local RedBlue = MenuLib.ColorPresets.RedBlue
 
-local Window = MenuLib:CreateWindow({
+local Win = MenuLib:CreateWindow({
     Title = "My Script Hub",
-    Subtitle = "v3.0",
-    Style = "Cyber", -- Minimalist | Cyber | Mobile | Dashboard | Light | Ocean | Emerald | Sunset | Rose
-    ConfigFolder = "MyHubConfigs",
+    Subtitle = "v3.2.0",
+    Style = "CloudSoft",
+    ColorPreset = "RedBlue",
     ToggleKey = Enum.KeyCode.RightControl,
     AutoScale = true,
     Resizable = true,
@@ -26,103 +23,88 @@ local Window = MenuLib:CreateWindow({
     ReducedMotion = false,
 })
 
--- Aktifkan gradasi animasi merah -> biru pada garis header
-Window:SetGradientAccent(RedBlue.From, RedBlue.To, true)
+-- Tab 1: Tombol & Toggle
+local MainTab = Win:CreateTab("Main")
+local Left = MainTab:AddCard("Tombol & Toggle", 1)
 
-local MainTab = Window:CreateTab("Main")
-
-local Left = MainTab:AddCard("Kontrol Dinamis", 1)
-Left:AddParagraph("MenuLib v3.0.0", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
-Left:AddStatusBadge("Library", "READY", Color3.fromRGB(34, 197, 94))
+Left:AddParagraph("MenuLib v3.2.0", "Tekan Ctrl+K untuk Command Palette, RightControl untuk buka/tutup UI.")
+Left:AddStatusBadge("Status", "READY", Color3.fromRGB(34, 197, 94))
 Left:AddDivider()
 
-Left:AddButton("Tombol Gradasi (Merah -> Biru)", function()
-    Window:Notify({
-        Title = "Berhasil",
-        Content = "Border menyala & animasi tekan aktif!",
-        Type = "Success",
-        Duration = 3,
-    })
+Left:AddButton("Tombol Gradasi", function()
+    Win:Notify({ Title = "Button", Content = "Tombol gradasi aktif!", Type = "Success", Duration = 2.5 })
 end, RedBlue)
 
-Left:AddToggle("Toggle Border Glow", false, function(on)
-    print("Toggle status:", on)
-end, "glow_toggle", RedBlue)
+Left:AddHoldButton("Hold Button (1.5s)", 1.5, function()
+    Win:Notify({ Title = "Hold", Content = "Berhasil ditahan!", Type = "Info", Duration = 2 })
+end, Color3.fromRGB(16, 185, 129))
 
-Left:AddSlider("Slider Gradasi Dinamis", 0, 100, 50, function(val)
-    print("Slider value:", val)
-end, "dyn_speed", RedBlue)
+Left:AddCooldownButton("Cooldown Button (3s)", 3, function()
+    Win:Notify({ Title = "Cooldown", Content = "Tunggu 3 detik...", Type = "Warning", Duration = 2 })
+end, Color3.fromRGB(249, 115, 22))
 
-Left:AddConfirmButton("Reset Semua", "Klik lagi!", function()
-    Window:ResetFlags()
+Left:AddCopyButton("Copy Link Repo", "https://raw.githubusercontent.com/WanSeven-W67/UI-Lib-New-W7s/main/MenuLib.lua")
+
+Left:AddConfirmButton("Reset Flags", "Klik lagi!", function()
+    Win:ResetFlags()
 end, Color3.fromRGB(239, 68, 68))
 
-local Right = MainTab:AddCard("Komponen Lain", 2)
-Right:AddToggleKeybind("Toggle + Keybind", false, Enum.KeyCode.F, function(on, key)
+Left:AddToggle("Auto Farm", false, function(on)
+    print("Auto Farm:", on)
+end, "auto_farm", RedBlue)
+
+Left:AddToggleKeybind("Toggle + Keybind", false, Enum.KeyCode.F, function(on, key)
     print("ToggleKeybind:", on, key)
 end, "tk_demo")
 
+Left:AddCheckbox("Checkbox Contoh", true, function(on)
+    print("Checkbox:", on)
+end, "chk_demo")
+
+-- Tab 2: Slider & Pilihan
+local CtrlTab = Win:CreateTab("Controls")
+local Right = CtrlTab:AddCard("Slider, Pilihan & Input", 1)
+
+local Prog = Right:AddProgressBar("Progress", 50, 100, RedBlue)
+Right:AddSlider("Slider Gradasi", 0, 100, 50, function(v)
+    Prog:Set(v, 100)
+end, "sl_grad", RedBlue)
+
+Right:AddSliderInput("Slider + Angka", 16, 120, 32, function(v)
+    print("SliderInput:", v)
+end, "sl_in")
+
 Right:AddRangeSlider("Range Min-Max", 0, 100, 20, 80, function(a, b)
     print("Range:", a, b)
-end, "range_demo", Color3.fromRGB(249, 115, 22))
+end, "rng_demo", Color3.fromRGB(249, 115, 22))
 
-Right:AddStepper("Jumlah Step", 0, 20, 1, 5, function(v)
+Right:AddStepper("Stepper", 0, 20, 1, 5, function(v)
     print("Stepper:", v)
 end, "step_demo")
 
-Right:AddRadioGroup("Target Mode", { "Near", "Low", "All" }, "Near", function(choice)
-    print("Radio:", choice)
-end, "radio_demo")
-
-Right:AddDropdown("Mode", { "Normal", "Cepat", "Otomatis", "Ringan" }, "Normal", function(v)
+Right:AddDropdown("Dropdown", { "Normal", "Cepat", "Otomatis", "Ringan" }, "Normal", function(v)
     print("Dropdown:", v)
-end, "mode_demo")
+end, "drop_demo")
 
-Right:AddMultiDropdown("Filter", { "Player", "NPC", "Boss", "Chest" }, { "NPC" }, function(list)
+Right:AddMultiDropdown("Multi-Dropdown", { "Player", "NPC", "Boss", "Chest" }, { "NPC" }, function(list)
     print("Multi:", table.concat(list, ", "))
 end, "multi_demo")
 
-Right:AddButton("Buka Modal Confirm", function()
-    Window:Confirm({
-        Title = "Konfirmasi",
-        Content = "Jalankan aksi contoh ini?",
-        OnConfirm = function()
-            Window:Notify({ Title = "Confirm", Content = "Dikonfirmasi!", Type = "Info" })
-        end,
-    })
-end)
+Right:AddRadioGroup("Radio Group", { "Near", "Low", "All" }, "Near", function(v)
+    print("Radio:", v)
+end, "radio_demo")
 
-Right:AddButton("Buka Command Palette (Ctrl+K)", function()
-    Window:OpenCommandPalette()
-end)
+local Acc = Right:AddAccordion("Input & Keybind", false)
+Acc:AddInput("Nama", "Ketik...", function(txt) print("Input:", txt) end, "inp_demo")
+Acc:AddNumberInput("Angka (1-100)", 1, 100, 10, function(n) print("Number:", n) end, "num_demo")
+Acc:AddKeybind("Hotkey (Esc = None)", Enum.KeyCode.G, function(k) print("Keybind:", k.Name) end, "key_demo")
 
--- Tab Settings
-local SettingsTab = Window:CreateTab("Settings")
-local ThemeCard = SettingsTab:AddCard("Tema & Performa", 1)
-ThemeCard:AddDropdown("Preset Style", {
-    "Minimalist", "Cyber", "Mobile", "Dashboard",
-    "Light", "Ocean", "Emerald", "Sunset", "Rose"
-}, "Cyber", function(style)
-    Window:SetStyle(style)
-end)
-ThemeCard:AddRadioGroup("Ukuran Font", { "Small", "Normal", "Large" }, "Normal", function(sz)
-    Window:SetFontSize(sz)
-end)
-ThemeCard:AddToggle("Reduced Motion", false, function(on)
-    Window:SetReducedMotion(on)
-end)
-ThemeCard:AddToggle("Watermark", true, function(on)
-    Window:SetWatermark(on)
-end)
+-- Tab 3: Pengaturan Tema Otomatis (1 baris!)
+Win:AddThemeTab("Themes")
 
-local ConfigCard = SettingsTab:AddCard("Config & Utility", 2)
-local cfgInput = ConfigCard:AddInput("Nama Config", "default")
-ConfigCard:AddButton("Save Config", function()
-    Window:SaveConfig(cfgInput:Get() ~= "" and cfgInput:Get() or "default")
-end)
-ConfigCard:AddButton("Load Config", function()
-    Window:LoadConfig(cfgInput:Get() ~= "" and cfgInput:Get() or "default")
-end)
-ConfigCard:AddButton("Tutup UI", function()
-    Window:Destroy()
-end, Color3.fromRGB(190, 62, 68))
+Win:Notify({
+    Title = "MenuLib v" .. Win:GetVersion(),
+    Content = "Siap dipakai dengan 24 gaya & 8 preset warna!",
+    Type = "Success",
+    Duration = 3,
+})

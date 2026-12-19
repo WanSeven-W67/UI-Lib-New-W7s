@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.1.0 - Modular Roblox UI Library (Multi-Instance Safe) (Single-File Repo Edition)
+    MenuLib v3.2.0 - 24 Character Styles + 8 Color Presets + Auto Color Cycle/Rainbow (Single-File Repo Edition)
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -306,6 +306,197 @@ MenuLib.Presets = {
         FontSemi = Enum.Font.GothamSemibold,
         FloatingButtonDefault = false,
     },
+    BrutalSharp = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 0, ElementRadius = 0,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 38, ElementHeight = 34,
+        StrokeThickness = 2, StrokeTransparency = 0.08,
+        Bg = Color3.fromRGB(20, 21, 24), Header = Color3.fromRGB(29, 31, 36),
+        Sidebar = Color3.fromRGB(24, 26, 31), Card = Color3.fromRGB(28, 30, 36),
+        Element = Color3.fromRGB(35, 38, 46), ElementHover = Color3.fromRGB(48, 52, 62),
+        Stroke = Color3.fromRGB(245, 158, 11), Accent = Color3.fromRGB(245, 158, 11),
+        Text = Color3.fromRGB(245, 247, 251), Muted = Color3.fromRGB(154, 162, 178),
+        Font = Enum.Font.GothamBold, FontBold = Enum.Font.GothamBlack, FontSemi = Enum.Font.GothamBold,
+        FloatingButtonDefault = false,
+    },
+    CRT_Matrix = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 2, ElementRadius = 2,
+        WindowSize = Vector2.new(550, 365), HeaderHeight = 36, ElementHeight = 34,
+        StrokeThickness = 1.5, StrokeTransparency = 0.18,
+        Bg = Color3.fromRGB(4, 9, 6), Header = Color3.fromRGB(7, 18, 10),
+        Sidebar = Color3.fromRGB(6, 16, 9), Card = Color3.fromRGB(8, 22, 12),
+        Element = Color3.fromRGB(10, 25, 14), ElementHover = Color3.fromRGB(16, 38, 22),
+        Stroke = Color3.fromRGB(34, 255, 102), Accent = Color3.fromRGB(34, 255, 102),
+        Text = Color3.fromRGB(185, 255, 208), Muted = Color3.fromRGB(89, 166, 114),
+        Font = Enum.Font.Code, FontBold = Enum.Font.Code, FontSemi = Enum.Font.Code,
+        FloatingButtonDefault = false,
+    },
+    CloudSoft = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 18, ElementRadius = 12,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 42, ElementHeight = 38,
+        StrokeThickness = 1, StrokeTransparency = 0.78,
+        Bg = Color3.fromRGB(34, 38, 54), Header = Color3.fromRGB(42, 47, 66),
+        Sidebar = Color3.fromRGB(37, 42, 59), Card = Color3.fromRGB(44, 49, 70),
+        Element = Color3.fromRGB(48, 54, 76), ElementHover = Color3.fromRGB(60, 68, 94),
+        Stroke = Color3.fromRGB(165, 180, 252), Accent = Color3.fromRGB(147, 197, 253),
+        Text = Color3.fromRGB(238, 242, 255), Muted = Color3.fromRGB(168, 178, 207),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    VelvetBlossom = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 16, ElementRadius = 11,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 42, ElementHeight = 38,
+        StrokeThickness = 1.4, StrokeTransparency = 0.35,
+        Bg = Color3.fromRGB(38, 22, 38), Header = Color3.fromRGB(49, 28, 50),
+        Sidebar = Color3.fromRGB(42, 24, 43), Card = Color3.fromRGB(52, 30, 53),
+        Element = Color3.fromRGB(59, 35, 60), ElementHover = Color3.fromRGB(76, 46, 78),
+        Stroke = Color3.fromRGB(249, 168, 212), Accent = Color3.fromRGB(244, 114, 182),
+        Text = Color3.fromRGB(253, 242, 248), Muted = Color3.fromRGB(212, 166, 198),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    BloodEclipse = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 3, ElementRadius = 2,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 38, ElementHeight = 36,
+        StrokeThickness = 1.5, StrokeTransparency = 0.2,
+        Bg = Color3.fromRGB(18, 6, 8), Header = Color3.fromRGB(27, 8, 11),
+        Sidebar = Color3.fromRGB(22, 7, 10), Card = Color3.fromRGB(30, 10, 14),
+        Element = Color3.fromRGB(36, 13, 17), ElementHover = Color3.fromRGB(52, 18, 24),
+        Stroke = Color3.fromRGB(220, 38, 38), Accent = Color3.fromRGB(220, 38, 38),
+        Text = Color3.fromRGB(248, 222, 222), Muted = Color3.fromRGB(179, 125, 125),
+        Font = Enum.Font.Fantasy, FontBold = Enum.Font.Fantasy, FontSemi = Enum.Font.Fantasy,
+        FloatingButtonDefault = false,
+    },
+    RetroArcade = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 2, ElementRadius = 2,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 38, ElementHeight = 35,
+        StrokeThickness = 2, StrokeTransparency = 0.12,
+        Bg = Color3.fromRGB(22, 15, 43), Header = Color3.fromRGB(34, 21, 66),
+        Sidebar = Color3.fromRGB(26, 18, 51), Card = Color3.fromRGB(35, 24, 68),
+        Element = Color3.fromRGB(41, 27, 79), ElementHover = Color3.fromRGB(56, 38, 106),
+        Stroke = Color3.fromRGB(250, 204, 21), Accent = Color3.fromRGB(236, 72, 153),
+        Text = Color3.fromRGB(254, 240, 138), Muted = Color3.fromRGB(181, 164, 230),
+        Font = Enum.Font.Code, FontBold = Enum.Font.Arcade, FontSemi = Enum.Font.Code,
+        FloatingButtonDefault = false,
+    },
+    BlueprintTech = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 3, ElementRadius = 2,
+        WindowSize = Vector2.new(550, 370), HeaderHeight = 38, ElementHeight = 34,
+        StrokeThickness = 1.2, StrokeTransparency = 0.35,
+        Bg = Color3.fromRGB(11, 33, 58), Header = Color3.fromRGB(16, 44, 77),
+        Sidebar = Color3.fromRGB(13, 37, 66), Card = Color3.fromRGB(18, 48, 84),
+        Element = Color3.fromRGB(20, 53, 92), ElementHover = Color3.fromRGB(28, 69, 118),
+        Stroke = Color3.fromRGB(186, 230, 253), Accent = Color3.fromRGB(56, 189, 248),
+        Text = Color3.fromRGB(224, 242, 254), Muted = Color3.fromRGB(136, 185, 219),
+        Font = Enum.Font.Code, FontBold = Enum.Font.Code, FontSemi = Enum.Font.Code,
+        FloatingButtonDefault = false,
+    },
+    CoffeeHouse = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 12, ElementRadius = 8,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 40, ElementHeight = 36,
+        StrokeThickness = 1.2, StrokeTransparency = 0.55,
+        Bg = Color3.fromRGB(33, 25, 21), Header = Color3.fromRGB(44, 33, 27),
+        Sidebar = Color3.fromRGB(37, 28, 23), Card = Color3.fromRGB(48, 36, 30),
+        Element = Color3.fromRGB(54, 41, 34), ElementHover = Color3.fromRGB(70, 54, 45),
+        Stroke = Color3.fromRGB(217, 179, 130), Accent = Color3.fromRGB(217, 119, 6),
+        Text = Color3.fromRGB(247, 236, 225), Muted = Color3.fromRGB(190, 170, 151),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    ArcticGlass = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 14, ElementRadius = 10,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 40, ElementHeight = 36,
+        StrokeThickness = 1, StrokeTransparency = 0.48,
+        Bg = Color3.fromRGB(20, 31, 46), Header = Color3.fromRGB(28, 43, 63),
+        Sidebar = Color3.fromRGB(23, 36, 54), Card = Color3.fromRGB(30, 46, 68),
+        Element = Color3.fromRGB(34, 52, 76), ElementHover = Color3.fromRGB(45, 68, 99),
+        Stroke = Color3.fromRGB(186, 230, 253), Accent = Color3.fromRGB(56, 189, 248),
+        Text = Color3.fromRGB(232, 245, 255), Muted = Color3.fromRGB(148, 181, 209),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    Vaporwave = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 8, ElementRadius = 6,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 38, ElementHeight = 36,
+        StrokeThickness = 1.5, StrokeTransparency = 0.28,
+        Bg = Color3.fromRGB(27, 16, 46), Header = Color3.fromRGB(41, 21, 71),
+        Sidebar = Color3.fromRGB(33, 18, 56), Card = Color3.fromRGB(44, 24, 74),
+        Element = Color3.fromRGB(50, 26, 82), ElementHover = Color3.fromRGB(67, 36, 108),
+        Stroke = Color3.fromRGB(244, 114, 182), Accent = Color3.fromRGB(34, 211, 238),
+        Text = Color3.fromRGB(255, 240, 255), Muted = Color3.fromRGB(203, 166, 232),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    ComicPop = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 12, ElementRadius = 9,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 40, ElementHeight = 36,
+        StrokeThickness = 2.4, StrokeTransparency = 0.05,
+        Bg = Color3.fromRGB(34, 36, 54), Header = Color3.fromRGB(45, 48, 72),
+        Sidebar = Color3.fromRGB(39, 42, 63), Card = Color3.fromRGB(48, 52, 78),
+        Element = Color3.fromRGB(52, 56, 84), ElementHover = Color3.fromRGB(68, 73, 108),
+        Stroke = Color3.fromRGB(10, 10, 14), Accent = Color3.fromRGB(250, 204, 21),
+        Text = Color3.fromRGB(255, 255, 255), Muted = Color3.fromRGB(198, 204, 230),
+        Font = Enum.Font.GothamBold, FontBold = Enum.Font.GothamBlack, FontSemi = Enum.Font.GothamBold,
+        FloatingButtonDefault = false,
+    },
+    SteampunkBrass = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 5, ElementRadius = 4,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 38, ElementHeight = 36,
+        StrokeThickness = 1.8, StrokeTransparency = 0.25,
+        Bg = Color3.fromRGB(28, 21, 16), Header = Color3.fromRGB(41, 30, 22),
+        Sidebar = Color3.fromRGB(34, 25, 18), Card = Color3.fromRGB(46, 34, 25),
+        Element = Color3.fromRGB(51, 38, 28), ElementHover = Color3.fromRGB(68, 51, 38),
+        Stroke = Color3.fromRGB(217, 179, 80), Accent = Color3.fromRGB(202, 138, 4),
+        Text = Color3.fromRGB(245, 230, 204), Muted = Color3.fromRGB(189, 166, 133),
+        Font = Enum.Font.Fantasy, FontBold = Enum.Font.Fantasy, FontSemi = Enum.Font.Fantasy,
+        FloatingButtonDefault = false,
+    },
+    SlimeBio = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 6, ElementRadius = 4,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 38, ElementHeight = 36,
+        StrokeThickness = 1.5, StrokeTransparency = 0.22,
+        Bg = Color3.fromRGB(13, 20, 15), Header = Color3.fromRGB(20, 33, 24),
+        Sidebar = Color3.fromRGB(16, 26, 19), Card = Color3.fromRGB(22, 36, 26),
+        Element = Color3.fromRGB(25, 41, 30), ElementHover = Color3.fromRGB(35, 58, 42),
+        Stroke = Color3.fromRGB(132, 204, 22), Accent = Color3.fromRGB(132, 204, 22),
+        Text = Color3.fromRGB(228, 255, 232), Muted = Color3.fromRGB(136, 184, 145),
+        Font = Enum.Font.Code, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+    RoyalVelvet = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 10, ElementRadius = 7,
+        WindowSize = Vector2.new(545, 365), HeaderHeight = 40, ElementHeight = 36,
+        StrokeThickness = 1.4, StrokeTransparency = 0.35,
+        Bg = Color3.fromRGB(31, 16, 24), Header = Color3.fromRGB(43, 21, 33),
+        Sidebar = Color3.fromRGB(36, 18, 28), Card = Color3.fromRGB(48, 24, 37),
+        Element = Color3.fromRGB(54, 28, 42), ElementHover = Color3.fromRGB(72, 38, 56),
+        Stroke = Color3.fromRGB(234, 179, 8), Accent = Color3.fromRGB(234, 179, 8),
+        Text = Color3.fromRGB(253, 242, 233), Muted = Color3.fromRGB(201, 156, 176),
+        Font = Enum.Font.Fantasy, FontBold = Enum.Font.Fantasy, FontSemi = Enum.Font.Fantasy,
+        FloatingButtonDefault = false,
+    },
+    PaperSketch = {
+        Layout = "Sidebar", Columns = 1, CornerRadius = 8, ElementRadius = 6,
+        WindowSize = Vector2.new(540, 365), HeaderHeight = 40, ElementHeight = 36,
+        StrokeThickness = 1.4, StrokeTransparency = 0.5,
+        Bg = Color3.fromRGB(250, 246, 238), Header = Color3.fromRGB(255, 255, 255),
+        Sidebar = Color3.fromRGB(240, 234, 221), Card = Color3.fromRGB(255, 253, 248),
+        Element = Color3.fromRGB(232, 225, 210), ElementHover = Color3.fromRGB(218, 210, 194),
+        Stroke = Color3.fromRGB(75, 85, 99), Accent = Color3.fromRGB(37, 99, 235),
+        Text = Color3.fromRGB(31, 35, 44), Muted = Color3.fromRGB(93, 99, 112),
+        Font = Enum.Font.Gotham, FontBold = Enum.Font.GothamBold, FontSemi = Enum.Font.GothamSemibold,
+        FloatingButtonDefault = false,
+    },
+}
+
+MenuLib.ColorPresets = {
+    RedBlue = { From = Color3.fromRGB(239, 68, 68), To = Color3.fromRGB(59, 130, 246) },
+    PinkViolet = { From = Color3.fromRGB(244, 114, 182), To = Color3.fromRGB(168, 85, 247) },
+    AmberGold = { From = Color3.fromRGB(245, 158, 11), To = Color3.fromRGB(234, 179, 8) },
+    EmeraldCyan = { From = Color3.fromRGB(16, 185, 129), To = Color3.fromRGB(6, 182, 212) },
+    CrimsonDark = { From = Color3.fromRGB(220, 38, 38), To = Color3.fromRGB(127, 29, 29) },
+    IceIndigo = { From = Color3.fromRGB(56, 189, 248), To = Color3.fromRGB(99, 102, 241) },
+    LimeTeal = { From = Color3.fromRGB(132, 204, 22), To = Color3.fromRGB(20, 184, 166) },
+    CoralRose = { From = Color3.fromRGB(251, 113, 133), To = Color3.fromRGB(249, 115, 22) },
 }
 
 -- Helpers
@@ -458,7 +649,13 @@ function MenuLib:CreateWindow(config)
     local toggleKey = config.ToggleKey or Enum.KeyCode.RightControl
     local theme = cloneTheme(styleName, config.Theme)
 
-    if config.Accent then
+    if config.ColorPreset then
+        local cp = type(config.ColorPreset) == "string" and MenuLib.ColorPresets[config.ColorPreset] or config.ColorPreset
+        if type(cp) == "table" and typeof(cp.From) == "Color3" and typeof(cp.To) == "Color3" then
+            theme.Accent = cp.From:Lerp(cp.To, 0.5)
+            theme.Stroke = cp.From
+        end
+    elseif config.Accent then
         theme.Accent = config.Accent
         if styleName == "Cyber" then
             theme.Stroke = config.Accent
@@ -3374,7 +3571,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.1.0",
+            version = "3.2.0",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -3383,7 +3580,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.1.0"
+        return "3.2.0"
     end
 
 
@@ -3720,7 +3917,128 @@ function MenuLib:CreateWindow(config)
         end
     end))
 
+
+    local ColorCycleConn = nil
+    local RainbowConn = nil
+
+    local function stopColorLoops()
+        if ColorCycleConn then
+            ColorCycleConn:Disconnect()
+            ColorCycleConn = nil
+        end
+        if RainbowConn then
+            RainbowConn:Disconnect()
+            RainbowConn = nil
+        end
+    end
+
+    function Window:SetColorPreset(preset)
+        local cp = (type(preset) == "string") and MenuLib.ColorPresets[preset] or preset
+        if type(cp) ~= "table" or typeof(cp.From) ~= "Color3" or typeof(cp.To) ~= "Color3" then
+            return false
+        end
+        stopColorLoops()
+        Window:SetGradientAccent(cp.From, cp.To, false)
+        return true
+    end
+
+    function Window:SetColorCycle(enabled, colorA, colorB, speed)
+        stopColorLoops()
+        if not enabled then return end
+        local cA = (typeof(colorA) == "Color3") and colorA or Color3.fromRGB(59, 130, 246)
+        local cB = (typeof(colorB) == "Color3") and colorB or Color3.fromRGB(239, 68, 68)
+        local spd = math.max(tonumber(speed) or 0.35, 0.05)
+        local t = 0
+        local acc = 0
+        ColorCycleConn = track(RunService.RenderStepped:Connect(function(dt)
+            t += dt * spd
+            acc += dt
+            if acc < 0.05 then return end -- hemat performa (~20Hz)
+            acc = 0
+            local alpha = (math.sin(t * math.pi) + 1) * 0.5
+            local mixed = cA:Lerp(cB, alpha)
+            theme.Accent = mixed
+            theme.Stroke = mixed
+            applyThemeRefresh()
+            if HeaderGrad and HeaderGrad.Parent then
+                HeaderGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, cA:Lerp(cB, alpha)),
+                    ColorSequenceKeypoint.new(1, cB:Lerp(cA, alpha)),
+                })
+            end
+        end))
+    end
+
+    function Window:SetRainbowMode(enabled, speed)
+        stopColorLoops()
+        if not enabled then return end
+        local spd = math.max(tonumber(speed) or 0.12, 0.02)
+        local hue = 0
+        local acc = 0
+        RainbowConn = track(RunService.RenderStepped:Connect(function(dt)
+            hue = (hue + dt * spd) % 1
+            acc += dt
+            if acc < 0.05 then return end
+            acc = 0
+            local c1 = Color3.fromHSV(hue, 0.85, 1)
+            local c2 = Color3.fromHSV((hue + 0.18) % 1, 0.85, 1)
+            theme.Accent = c1
+            theme.Stroke = c1
+            applyThemeRefresh()
+            if HeaderGrad and HeaderGrad.Parent then
+                HeaderGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, c1),
+                    ColorSequenceKeypoint.new(1, c2),
+                })
+            end
+        end))
+    end
+
+    function Window:AddThemeTab(tabName)
+        local tTab = Window:CreateTab(tabName or "Themes")
+        local styleNames = {}
+        for k in pairs(MenuLib.Presets) do table.insert(styleNames, k) end
+        table.sort(styleNames)
+
+        local palNames = {}
+        for k in pairs(MenuLib.ColorPresets) do table.insert(palNames, k) end
+        table.sort(palNames)
+
+        local customA = Color3.fromRGB(59, 130, 246)
+        local customB = Color3.fromRGB(239, 68, 68)
+
+        tTab:AddSection("Gaya & Preset Warna")
+        tTab:AddDropdown("Gaya Karakter (24)", styleNames, styleName, function(chosen)
+            Window:SetStyle(chosen)
+        end)
+        tTab:AddDropdown("Preset Warna (8)", palNames, "RedBlue", function(pName)
+            local p = MenuLib.ColorPresets[pName]
+            if p then
+                customA, customB = p.From, p.To
+                Window:SetColorPreset(p)
+            end
+        end)
+
+        tTab:AddSection("Warna Otomatis (Live)")
+        tTab:AddToggle("Auto Cycle (Biru <-> Merah)", false, function(on)
+            Window:SetColorCycle(on, customA, customB, 0.35)
+        end)
+        tTab:AddToggle("Rainbow (Semua Warna)", false, function(on)
+            Window:SetRainbowMode(on, 0.12)
+        end)
+        tTab:AddColorPicker("Warna 1 (Custom)", customA, function(c)
+            customA = c
+            Window:SetGradientAccent(customA, customB, false)
+        end)
+        tTab:AddColorPicker("Warna 2 (Custom)", customB, function(c)
+            customB = c
+            Window:SetGradientAccent(customA, customB, false)
+        end)
+        return tTab
+    end
+
     return Window
+
 
 
 
