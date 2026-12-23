@@ -889,60 +889,118 @@ function MenuLib:CreateWindow(config)
 
     local function makeDraggable(handle, target, onTap, dragOpts)
         local dragging, moved = false, false
-        local activeInput, dragInput, dragStart, startPos
+        local activeInput, dragStart, startPos, activeType
         local activeThreshold = 8
         local lastTapAt = 0
+        local lastDragEndAt = 0
+        local activeEndedConn = nil
         local mouseThreshold = (dragOpts and tonumber(dragOpts.MouseThreshold)) or tonumber(config.MouseDragThreshold) or 8
         local touchThreshold = (dragOpts and tonumber(dragOpts.TouchThreshold)) or tonumber(config.TouchDragThreshold) or 15
         local tapDebounce = (dragOpts and tonumber(dragOpts.TapDebounce)) or 0.25
+        local clampToViewport = dragOpts and dragOpts.ClampToViewport == true
+
+        local function fireTap()
+            if type(onTap) ~= "function" then return end
+            local now = os.clock()
+            if (now - lastTapAt) >= tapDebounce then
+                lastTapAt = now
+                safeCall(onTap)
+            end
+        end
+
+        local function clampTargetToViewport()
+            if not clampToViewport or not target or not target.Parent then return end
+            local cam = workspace.CurrentCamera
+            if not cam then return end
+            local vp = cam.ViewportSize
+            if vp.X <= 0 or vp.Y <= 0 then return end
+            local sz = target.AbsoluteSize
+            local w = math.max(sz.X, target.Size.X.Offset, 24)
+            local h = math.max(sz.Y, target.Size.Y.Offset, 24)
+            local absX = math.clamp(target.AbsolutePosition.X, 4, math.max(4, vp.X - w - 4))
+            local absY = math.clamp(target.AbsolutePosition.Y, 4, math.max(4, vp.Y - h - 4))
+            target.Position = UDim2.fromOffset(math.floor(absX + 0.5), math.floor(absY + 0.5))
+        end
+
+        local function finishDrag(isCancel)
+            if not dragging then return end
+            local wasMoved = moved
+            dragging = false
+            activeInput = nil
+            activeType = nil
+            if activeEndedConn then
+                if activeEndedConn.Connected then activeEndedConn:Disconnect() end
+                activeEndedConn = nil
+            end
+            if wasMoved then
+                lastDragEndAt = os.clock()
+                clampTargetToViewport()
+            elseif not isCancel then
+                fireTap()
+            end
+        end
+
+        local function updateDrag(input)
+            if not dragging or not target.Parent or not dragStart then return end
+            local isMatch = (input == activeInput)
+                or (activeType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)
+            if not isMatch then return end
+            local delta = input.Position - dragStart
+            if not moved and delta.Magnitude >= activeThreshold then
+                moved = true
+            end
+            if moved then
+                target.Position = UDim2.new(
+                    startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y
+                )
+            end
+        end
+
         track(handle.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                dragging = true
-                moved = false
-                activeInput = input
-                dragInput = input
-                dragStart = input.Position
-                startPos = target.Position
-                activeThreshold = (input.UserInputType == Enum.UserInputType.Touch) and touchThreshold or mouseThreshold
-                local endedConn
-                endedConn = input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
-                        local wasMoved = moved
-                        local isCancel = input.UserInputState == Enum.UserInputState.Cancel
-                        dragging = false
-                        activeInput = nil
-                        if endedConn then endedConn:Disconnect() end
-                        if not wasMoved and not isCancel and type(onTap) == "function" then
-                            local now = os.clock()
-                            if (now - lastTapAt) >= tapDebounce then
-                                lastTapAt = now
-                                safeCall(onTap)
-                            end
-                        end
-                    end
-                end)
-                track(endedConn)
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+                return
             end
-        end))
-        track(handle.InputChanged:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-                dragInput = input
+            if dragging then return end
+            dragging = true
+            moved = false
+            activeInput = input
+            activeType = input.UserInputType
+            dragStart = input.Position
+            startPos = target.Position
+            activeThreshold = (activeType == Enum.UserInputType.Touch) and touchThreshold or mouseThreshold
+            if activeEndedConn and activeEndedConn.Connected then
+                activeEndedConn:Disconnect()
             end
-        end))
-        track(UserInputService.InputChanged:Connect(function(input)
-            if dragging and target.Parent and (input == dragInput or input == activeInput) then
-                local delta = input.Position - dragStart
-                if not moved and delta.Magnitude >= activeThreshold then
-                    moved = true
+            activeEndedConn = input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+                    finishDrag(input.UserInputState == Enum.UserInputState.Cancel)
                 end
-                if moved then
-                    target.Position = UDim2.new(
-                        startPos.X.Scale, startPos.X.Offset + delta.X,
-                        startPos.Y.Scale, startPos.Y.Offset + delta.Y
-                    )
-                end
+            end)
+        end))
+
+        table.insert(DestroyHooks, function()
+            if activeEndedConn and activeEndedConn.Connected then
+                activeEndedConn:Disconnect()
+            end
+            activeEndedConn = nil
+        end)
+
+        track(UserInputService.InputChanged:Connect(updateDrag))
+        track(UserInputService.InputEnded:Connect(function(input)
+            if dragging and (input == activeInput or (activeType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+                finishDrag(input.UserInputState == Enum.UserInputState.Cancel)
             end
         end))
+
+        -- Cross-platform tap safety net (Delta Android / Touch where input.Changed can emit Cancel)
+        if type(onTap) == "function" and handle:IsA("GuiButton") then
+            track(handle.Activated:Connect(function()
+                if moved then return end
+                if (os.clock() - lastDragEndAt) < tapDebounce then return end
+                fireTap()
+            end))
+        end
     end
 
     local function makeFlagKey(explicit, fallback)
@@ -1268,29 +1326,81 @@ function MenuLib:CreateWindow(config)
         ResizeHandle.Visible = false
     end
 
-    -- Floating Toggle Button
+    -- Floating Toggle Button (custom label + aliases + auto circle/pill width)
     local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
     local showFloating = config.FloatingButton
     if showFloating == nil then
         showFloating = theme.FloatingButtonDefault or isTouchDevice or true
     end
 
+    local function deriveFloatingLabel(rawTitle)
+        local clean = tostring(rawTitle or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if clean == "" or clean == "MenuLib" then return "UI" end
+        if #clean <= 4 then return clean:upper() end
+        local words = {}
+        for w in clean:gmatch("%S+") do
+            table.insert(words, w)
+        end
+        if #words >= 2 then
+            local a = words[1]:sub(1, 1):upper()
+            local b = words[2]:sub(1, 1):upper()
+            if a ~= "" and b ~= "" then return a .. b end
+        end
+        return clean:sub(1, 3):upper()
+    end
+
+    local function resolveFloatingText(explicit)
+        local raw = explicit
+        if raw == nil then
+            raw = config.FloatingText
+                or config.MiniText
+                or config.ToggleText
+                or config.FloatingTitle
+                or config.FloatingButtonText
+                or config.ButtonText
+        end
+        if type(raw) == "string" then
+            local trimmed = raw:gsub("^%s+", ""):gsub("%s+$", "")
+            if trimmed ~= "" then return trimmed end
+        end
+        return deriveFloatingLabel(title)
+    end
+
+    local function applyFloatingButtonLabel(btn, textVal)
+        if not btn then return end
+        local label = tostring(textVal or "UI"):gsub("^%s+", ""):gsub("%s+$", "")
+        if label == "" then label = "UI" end
+        btn.Text = label
+        if #label <= 3 then
+            btn.Size = UDim2.fromOffset(48, 48)
+            btn.TextSize = 13
+        else
+            local pillW = math.clamp((#label * 8) + 26, 62, 144)
+            btn.Size = UDim2.fromOffset(pillW, 42)
+            btn.TextSize = (#label > 10) and 11 or 12
+        end
+    end
+
     local FloatingBtn
     if showFloating then
+        local initialFloatText = resolveFloatingText(nil)
         FloatingBtn = create("TextButton", {
             Name = "FloatingToggle",
             Size = UDim2.fromOffset(48, 48),
             Position = UDim2.new(0, 20, 0.5, -24),
             BackgroundColor3 = theme.Header,
-            Text = config.FloatingText or "UI",
+            Text = initialFloatText,
             TextColor3 = theme.Accent,
             Font = theme.FontBold,
             TextSize = 13,
+            TextWrapped = false,
+            TextTruncate = Enum.TextTruncate.AtEnd,
             Active = true,
             AutoButtonColor = false,
             ZIndex = 50,
             Parent = ScreenGui,
         })
+        applyFloatingButtonLabel(FloatingBtn, initialFloatText)
         addCorner(FloatingBtn, 24)
         local fStroke = addStroke(FloatingBtn, theme.Accent, 1.5, 0.15, "Accent")
         bindTheme(FloatingBtn, "BackgroundColor3", "Header")
@@ -1299,7 +1409,11 @@ function MenuLib:CreateWindow(config)
         FloatingBtn:SetAttribute("MenuLibManagedTap", true)
         makeDraggable(FloatingBtn, FloatingBtn, function()
             Window:Toggle()
-        end, { TouchThreshold = tonumber(config.TouchDragThreshold) or 15, TapDebounce = 0.25 })
+        end, {
+            TouchThreshold = tonumber(config.TouchDragThreshold) or 15,
+            TapDebounce = 0.25,
+            ClampToViewport = true,
+        })
     end
 
     -- Navigation Area
@@ -2009,9 +2123,10 @@ function MenuLib:CreateWindow(config)
 
     track(HideBtn.MouseButton1Click:Connect(function()
         Window:Toggle(false)
+        local miniLabel = (FloatingBtn and FloatingBtn.Text ~= "" and FloatingBtn.Text) or "UI"
         Window:Notify({
             Title = title,
-            Content = "UI disembunyikan. Tap tombol bulat UI atau tekan " .. toggleKey.Name .. ".",
+            Content = "UI disembunyikan. Tap tombol [" .. miniLabel .. "] atau tekan " .. toggleKey.Name .. ".",
             Type = "Info",
             Duration = 2.2,
         })
@@ -4420,6 +4535,28 @@ function MenuLib:CreateWindow(config)
         if newTitle ~= nil then title = tostring(newTitle) end
         if newSubtitle ~= nil then subtitle = tostring(newSubtitle) end
         TitleLabel.Text = subtitle ~= "" and (title .. "  •  " .. subtitle) or title
+    end
+
+    function Window:SetFloatingText(newText)
+        if not FloatingBtn then return false end
+        applyFloatingButtonLabel(FloatingBtn, resolveFloatingText(newText))
+        return true
+    end
+
+    function Window:SetFloatingButton(visible)
+        if not FloatingBtn then return false end
+        FloatingBtn.Visible = visible == true
+        return FloatingBtn.Visible
+    end
+
+    function Window:ResetFloatingPosition()
+        if not FloatingBtn then return false end
+        FloatingBtn.Position = UDim2.new(0, 20, 0.5, -24)
+        return true
+    end
+
+    function Window:GetFloatingButton()
+        return FloatingBtn
     end
 
     function Window:Center()

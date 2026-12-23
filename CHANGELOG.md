@@ -1,3 +1,9 @@
+## [3.7.0] - FloatingBtn Patch (2026-12-23)
+### Fixed & Added
+- **`makeDraggable` (Delta Android / Touch & PC):** menambah guard drag tunggal, `UserInputService.InputEnded`, pembersihan `activeEndedConn` di `DestroyHooks`, `ClampToViewport = true` untuk tombol mini, dan fallback `handle.Activated` dengan `tapDebounce` (`0.25s`) + `lastDragEndAt` agar tap selalu hide/buka menu tanpa double-toggle.
+- **Custom Nama & Auto-Pill `FloatingBtn`:** mendukung alias `FloatingText`, `MiniText`, `ToggleText`, `FloatingTitle`, `FloatingButtonText`, dan `ButtonText`; fallback otomatis inisial `Title`; auto-resize lingkaran (`<= 3` char) vs pill (`62-144px` x `42px`); toast `HideBtn` dinamis sesuai teks tombol mini.
+- **API Live Tombol Mini:** `Window:SetFloatingText(text)`, `Window:SetFloatingButton(visible)`, `Window:ResetFloatingPosition()`, dan `Window:GetFloatingButton()`.
+
 ## [3.7.0] - 2026-12-22
 ### Changed & Added
 - **`makeDraggable` ramah sentuh & anti double-toggle:** memisahkan threshold `Mouse` (`8px`) vs `Touch` (`15px`, dapat diatur lewat `config.TouchDragThreshold` / `config.MouseDragThreshold`), menambah debounce tap `0.25s`, dan menyematkan atribut `FloatingToggle:SetAttribute("MenuLibManagedTap", true)` agar wrapper luar tidak mengikat `Activated` ganda.
