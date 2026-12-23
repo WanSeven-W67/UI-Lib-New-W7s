@@ -1130,22 +1130,6 @@ function MenuLib:CreateWindow(config)
         end
         MainScale.Scale = math.clamp(autoFactor * externalScale, 0.35, 2.5)
     end
-    function Window:SetAutoScale(enabled)
-        autoScaleEnabled = enabled == true
-        updateScale()
-        return autoScaleEnabled
-    end
-    function Window:SetScale(scale)
-        local n = tonumber(scale)
-        if n and n == n then
-            externalScale = math.clamp(n, 0.4, 2.5)
-            updateScale()
-        end
-        return externalScale
-    end
-    function Window:GetScale()
-        return MainScale.Scale, autoScaleEnabled, externalScale
-    end
     updateScale()
     if workspace.CurrentCamera then
         track(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
@@ -1401,6 +1385,23 @@ function MenuLib:CreateWindow(config)
         ConfigFolder = configFolder,
         CurrentTabIndex = 1,
     }
+
+    function Window:SetAutoScale(enabled)
+        autoScaleEnabled = enabled == true
+        updateScale()
+        return autoScaleEnabled
+    end
+    function Window:SetScale(scale)
+        local n = tonumber(scale)
+        if n and n == n then
+            externalScale = math.clamp(n, 0.4, 2.5)
+            updateScale()
+        end
+        return externalScale
+    end
+    function Window:GetScale()
+        return MainScale.Scale, autoScaleEnabled, externalScale
+    end
 
     local function applyShapeAndFont()
         -- Update corner radius pada Main, Header, dan seluruh elemen
