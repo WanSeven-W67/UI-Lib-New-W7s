@@ -1381,6 +1381,7 @@ function MenuLib:CreateWindow(config)
         end
     end
 
+    local Window
     local FloatingBtn
     if showFloating then
         local initialFloatText = resolveFloatingText(nil)
@@ -1489,7 +1490,7 @@ function MenuLib:CreateWindow(config)
         })
     end
 
-    local Window = {
+    Window = {
         Tabs = {},
         Theme = theme,
         Flags = Flags,
