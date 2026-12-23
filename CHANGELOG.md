@@ -1,3 +1,11 @@
+## [3.7.0] - 2026-12-22
+### Changed & Added
+- **`makeDraggable` ramah sentuh & anti double-toggle:** memisahkan threshold `Mouse` (`8px`) vs `Touch` (`15px`, dapat diatur lewat `config.TouchDragThreshold` / `config.MouseDragThreshold`), menambah debounce tap `0.25s`, dan menyematkan atribut `FloatingToggle:SetAttribute("MenuLibManagedTap", true)` agar wrapper luar tidak mengikat `Activated` ganda.
+- **`ConfirmOnClose` (dialog konfirmasi `CloseBtn`):** default aktif otomatis pada perangkat sentuh (`config.ConfirmOnClose` bisa dioverride `true`/`false`, plus `Window:SetConfirmOnClose(bool)` dan `Window:RequestClose()`). Klik tombol `X` membuka modal `Batal` / `Tutup` bertema aktif sebelum memanggil `Window:Destroy()`.
+- **Event resmi `Window:OnLayoutChanged(fn)` (bebas double-fire):** `SetLayout`, `SetSidebarCollapsed`, `SetMinimized`, dan navigasi `QuickGrid` memicu satu emitter `emitLayoutChanged(reason, extra)` (mengembalikan fungsi unsubscribe dan dibersihkan otomatis saat `Destroy()`). `SetSidebarCollapsed` kini memanggil helper internal `applyLayout` langsung tanpa memicu `SetLayout` dua kali.
+- **Isolasi `AutoScale`:** `MainScale.Scale` dihitung dari `autoFactor * externalScale` melalui `Window:SetAutoScale(bool)`, `Window:SetScale(n)`, dan `Window:GetScale()` sehingga skala manual skrip luar tidak bentrok dengan `ViewportSize`.
+- **Upgrade `CreateTab`:** mengekspos `Tab.Page`, `Tab.Button`, `Tab.Columns`, dan `Tab.Index` langsung pada objek `Tab`, mendukung `tabOpts` (`AutoCanvas = false`, `AutomaticCanvasSize`, `ScrollingEnabled`) untuk tab dengan `ScrollingFrame` bersarang, serta menambah `Tab:SetTitle(newTitle)` dan `Window:SetTabTitle(indexOrName, newTitle)` untuk ganti bahasa dinamis.
+
 ## [3.6.4] - 2026-12-19
 ### Fixed
 - **`FloatingBtn` & `makeDraggable` (HP Delta Touch & PC):** Menambahkan parameter `onTap` dengan drag threshold `8px` serta penanganan `UserInputState.Cancel` di `makeDraggable`, menaikkan `FloatingBtn.ZIndex = 50` (`Active = true`, `AutoButtonColor = false`), dan menghapus listener `MouseButton1Click` duplikat agar tap tombol bulat kecil selalu membuka/menyembunyikan menu dengan andal (termasuk setelah menekan tombol `Hide`).

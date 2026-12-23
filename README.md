@@ -1,4 +1,4 @@
-# MenuLib — UI Library Roblox (v3.6.4)
+# MenuLib — UI Library Roblox (v3.7.0)
 
 UI Library Roblox (Luau) **single-file** tanpa ketergantungan eksternal, siap di-`loadstring` dari GitHub raw. Dirancang untuk **HP (Delta Android) & PC** dengan **6 preset layout live**, **24 gaya karakter**, **8 preset campuran warna**, **9 font preset**, **auto-kontras teks**, **Drop Shadow / Glass Blur / Wallpaper / SFX opsional**, **sistem Save/Config lengkap** (`AutoLoad`, `AutoSave`, `PerGame`, backup `.bak`, `Undo`), dan **Multi-Instance Safe**.
 
@@ -6,12 +6,12 @@ UI Library Roblox (Luau) **single-file** tanpa ketergantungan eksternal, siap di
 
 ```text
 roblox-ui-lib/
-├── MenuLib.lua         # File utama single-file (v3.6.4)
-├── example.lua         # Contoh penggunaan lengkap fitur v3.6.4
+├── MenuLib.lua         # File utama single-file (v3.7.0)
+├── example.lua         # Contoh penggunaan lengkap fitur v3.7.0
 ├── test_menulib.lua    # Skrip uji in-game otomatis (HP & PC, cek F9)
 ├── validate_menulib.py # Validator blok, delimiter & regresi otomatis
-├── CHANGELOG.md        # Riwayat perubahan versi (s/d v3.6.4)
-├── ROADMAP_200.md      # Daftar 210+ ide pengembangan (sinkron v3.6.4)
+├── CHANGELOG.md        # Riwayat perubahan versi (s/d v3.7.0)
+├── ROADMAP_200.md      # Daftar 210+ ide pengembangan (sinkron v3.7.0)
 ├── README.md           # Dokumentasi ini
 └── .gitignore
 ```
@@ -23,7 +23,7 @@ local MenuLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/WanSe
 
 local Win = MenuLib:CreateWindow({
     Title = "My Script Hub",
-    Subtitle = "v3.6.4",
+    Subtitle = "v3.7.0",
     Style = "CloudSoft",      -- default: "Minimalist" (24 preset + RegisterStyle)
     ColorPreset = "RedBlue",  -- opsional: 8 preset warna atau { From = Color3, To = Color3 }
     ToggleKey = Enum.KeyCode.RightControl,
@@ -61,7 +61,7 @@ Win:AddConfigTab("Config")
 - **ColorPreset:** `RedBlue`, `PinkViolet`, `AmberGold`, `EmeraldCyan`, `CrimsonDark`, `IceIndigo`, `LimeTeal`, `CoralRose`
 - **FontPreset:** `Gotham`, `SourceSans`, `RobotoMono`, `Code`, `Arcade`, `FredokaOne`, `Merriweather`, `Oswald`, `Ubuntu`
 
-## Visual, Efek & Kontrol Tema Live (v3.6.4)
+## Visual, Efek & Kontrol Tema Live (v3.7.0)
 
 ```lua
 Win:SetStyle("VelvetBlossom")
@@ -141,7 +141,7 @@ Sebagian besar komponen mendukung warna solid (`Color3`) **atau** gradasi dinami
 ## Pengujian Otomatis
 
 - **Validator statis (PC/Python):** jalankan `python3 validate_menulib.py` untuk mengecek keseimbangan blok/delimiter dan **44 cek regresi**.
-- **Tes in-game Roblox (HP & PC):** jalankan `test_menulib.lua` setelah meng-upload `MenuLib.lua` v3.6.4 ke GitHub, lalu lihat hasil `[PASS]/[FAIL]` di Console `F9`.
+- **Tes in-game Roblox (HP & PC):** jalankan `test_menulib.lua` setelah meng-upload `MenuLib.lua` v3.7.0 ke GitHub, lalu lihat hasil `[PASS]/[FAIL]` di Console `F9`.
 
 ## Multi-Instance Safe
 

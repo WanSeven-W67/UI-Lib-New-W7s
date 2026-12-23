@@ -1,6 +1,6 @@
 --[[
     ==========================================================================
-    MenuLib v3.6.4 - Auto-Contrast, DropShadow, GlassBlur, Wallpaper, SFX, FontSwitcher, RegisterStyle, Full Save/AutoLoad/AutoSave/PerGame + AddConfigTab
+    MenuLib v3.7.0 - Touch-Safe Drag, ConfirmOnClose, OnLayoutChanged, Isolated AutoScale, Dynamic Tab API + v3.6.4 Features
     ==========================================================================
     PANDUAN / COMMAND PENGGUNAAN CEPAT:
 
@@ -887,10 +887,14 @@ function MenuLib:CreateWindow(config)
         end
     end
 
-    local function makeDraggable(handle, target, onTap)
+    local function makeDraggable(handle, target, onTap, dragOpts)
         local dragging, moved = false, false
         local activeInput, dragInput, dragStart, startPos
-        local DRAG_THRESHOLD = 8
+        local activeThreshold = 8
+        local lastTapAt = 0
+        local mouseThreshold = (dragOpts and tonumber(dragOpts.MouseThreshold)) or tonumber(config.MouseDragThreshold) or 8
+        local touchThreshold = (dragOpts and tonumber(dragOpts.TouchThreshold)) or tonumber(config.TouchDragThreshold) or 15
+        local tapDebounce = (dragOpts and tonumber(dragOpts.TapDebounce)) or 0.25
         track(handle.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
@@ -899,6 +903,7 @@ function MenuLib:CreateWindow(config)
                 dragInput = input
                 dragStart = input.Position
                 startPos = target.Position
+                activeThreshold = (input.UserInputType == Enum.UserInputType.Touch) and touchThreshold or mouseThreshold
                 local endedConn
                 endedConn = input.Changed:Connect(function()
                     if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
@@ -908,7 +913,11 @@ function MenuLib:CreateWindow(config)
                         activeInput = nil
                         if endedConn then endedConn:Disconnect() end
                         if not wasMoved and not isCancel and type(onTap) == "function" then
-                            safeCall(onTap)
+                            local now = os.clock()
+                            if (now - lastTapAt) >= tapDebounce then
+                                lastTapAt = now
+                                safeCall(onTap)
+                            end
                         end
                     end
                 end)
@@ -923,7 +932,7 @@ function MenuLib:CreateWindow(config)
         track(UserInputService.InputChanged:Connect(function(input)
             if dragging and target.Parent and (input == dragInput or input == activeInput) then
                 local delta = input.Position - dragStart
-                if not moved and delta.Magnitude >= DRAG_THRESHOLD then
+                if not moved and delta.Magnitude >= activeThreshold then
                     moved = true
                 end
                 if moved then
@@ -1099,25 +1108,43 @@ function MenuLib:CreateWindow(config)
     local mainStroke = addStroke(Main, theme.Stroke, theme.StrokeThickness, theme.StrokeTransparency)
     bindTheme(mainStroke, "Color", "Stroke")
 
-    -- Auto UIScale for small screens / mobile
+    -- Isolated Auto UIScale for small screens / mobile (v3.7.0)
     local MainScale = create("UIScale", {
         Scale = 1,
         Parent = Main,
     })
     local autoScaleEnabled = config.AutoScale ~= false
+    local externalScale = tonumber(config.ManualScale or config.Scale) or 1
     local function updateScale()
-        if not autoScaleEnabled then
-            MainScale.Scale = 1
-            return
+        local autoFactor = 1
+        if autoScaleEnabled then
+            local cam = workspace.CurrentCamera
+            if cam then
+                local vp = cam.ViewportSize
+                local curW = math.max(Main.Size.X.Offset, 1)
+                local curH = math.max(Main.Size.Y.Offset, 1)
+                local sx = (vp.X * 0.92) / curW
+                local sy = (vp.Y * 0.88) / curH
+                autoFactor = math.clamp(math.min(sx, sy, 1), 0.55, 1)
+            end
         end
-        local cam = workspace.CurrentCamera
-        if not cam then return end
-        local vp = cam.ViewportSize
-        local curW = math.max(Main.Size.X.Offset, 1)
-        local curH = math.max(Main.Size.Y.Offset, 1)
-        local sx = (vp.X * 0.92) / curW
-        local sy = (vp.Y * 0.88) / curH
-        MainScale.Scale = math.clamp(math.min(sx, sy, 1), 0.55, 1)
+        MainScale.Scale = math.clamp(autoFactor * externalScale, 0.35, 2.5)
+    end
+    function Window:SetAutoScale(enabled)
+        autoScaleEnabled = enabled == true
+        updateScale()
+        return autoScaleEnabled
+    end
+    function Window:SetScale(scale)
+        local n = tonumber(scale)
+        if n and n == n then
+            externalScale = math.clamp(n, 0.4, 2.5)
+            updateScale()
+        end
+        return externalScale
+    end
+    function Window:GetScale()
+        return MainScale.Scale, autoScaleEnabled, externalScale
     end
     updateScale()
     if workspace.CurrentCamera then
@@ -1285,9 +1312,10 @@ function MenuLib:CreateWindow(config)
         bindTheme(FloatingBtn, "BackgroundColor3", "Header")
         bindTheme(FloatingBtn, "TextColor3", "Accent")
         bindTheme(fStroke, "Color", "Accent")
+        FloatingBtn:SetAttribute("MenuLibManagedTap", true)
         makeDraggable(FloatingBtn, FloatingBtn, function()
             Window:Toggle()
-        end)
+        end, { TouchThreshold = tonumber(config.TouchDragThreshold) or 15, TapDebounce = 0.25 })
     end
 
     -- Navigation Area
@@ -1478,6 +1506,48 @@ function MenuLib:CreateWindow(config)
         end
     end
 
+    -- ===== v3.7.0 Layout Event Registry (unified, zero double-fire) =====
+    local layoutChangeListeners = {}
+    local currentLayoutMode = (theme.Layout == "TopBar") and "TopTabs" or "SidebarLeft"
+    local sidebarCollapsed = false
+    local isMinimized = false
+    local function emitLayoutChanged(reason, extra)
+        local info = {
+            Reason = reason,
+            Layout = currentLayoutMode,
+            SidebarCollapsed = sidebarCollapsed,
+            Minimized = isMinimized,
+            PagesVisible = PagesHolder and PagesHolder.Visible or false,
+            Extra = extra,
+        }
+        for i = #layoutChangeListeners, 1, -1 do
+            local fn = layoutChangeListeners[i]
+            if type(fn) == "function" then
+                safeCall(fn, info)
+            end
+        end
+        if type(config.OnLayoutChanged) == "function" then
+            safeCall(config.OnLayoutChanged, info)
+        end
+    end
+    function Window:OnLayoutChanged(fn)
+        if type(fn) ~= "function" then
+            return function() end
+        end
+        table.insert(layoutChangeListeners, fn)
+        local active = true
+        return function()
+            if not active then return end
+            active = false
+            for i = #layoutChangeListeners, 1, -1 do
+                if layoutChangeListeners[i] == fn then
+                    table.remove(layoutChangeListeners, i)
+                    break
+                end
+            end
+        end
+    end
+
     function Window:Toggle(state)
         if state == nil then
             Window.Visible = not Main.Visible
@@ -1503,6 +1573,7 @@ function MenuLib:CreateWindow(config)
         for _, hook in ipairs(DestroyHooks) do
             safeCall(hook)
         end
+        table.clear(layoutChangeListeners)
         ScreenGui:Destroy()
     end
 
@@ -1635,7 +1706,7 @@ function MenuLib:CreateWindow(config)
 
     local function buildConfigPayload()
         local data = {
-            _MenuLib_Version = "3.6.4",
+            _MenuLib_Version = "3.7.0",
             _MenuLib_Layout = Window.GetLayout and Window:GetLayout() or nil,
             _MenuLib_Style = styleName,
             _MenuLib_Columns = theme.Columns or 1,
@@ -1783,12 +1854,138 @@ function MenuLib:CreateWindow(config)
         return names
     end
 
-    local isMinimized = false
     local savedHeight = theme.WindowSize.Y
+    local confirmOnClose = (config.ConfirmOnClose ~= nil) and (config.ConfirmOnClose == true) or isTouchDevice
+    local closeConfirmOverlay = nil
+
+    function Window:SetConfirmOnClose(enabled)
+        confirmOnClose = enabled == true
+        return confirmOnClose
+    end
+
+    local function dismissCloseConfirm()
+        if closeConfirmOverlay and closeConfirmOverlay.Parent then
+            closeConfirmOverlay.Visible = false
+        end
+    end
+
+    local function ensureCloseConfirmOverlay()
+        if closeConfirmOverlay and closeConfirmOverlay.Parent then
+            return closeConfirmOverlay
+        end
+        closeConfirmOverlay = create("Frame", {
+            Name = "CloseConfirmOverlay",
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            Active = true,
+            Visible = false,
+            ZIndex = 90,
+            Parent = Main,
+        })
+        addCorner(closeConfirmOverlay, theme.CornerRadius)
+
+        local dialog = create("Frame", {
+            Name = "Dialog",
+            Size = UDim2.fromOffset(256, 118),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            BackgroundColor3 = theme.Card,
+            BorderSizePixel = 0,
+            ZIndex = 91,
+            Parent = closeConfirmOverlay,
+        })
+        addCorner(dialog, 10)
+        bindTheme(dialog, "BackgroundColor3", "Card")
+        local dStroke = addStroke(dialog, theme.Accent, 1.2, 0.25, "Accent")
+        bindTheme(dStroke, "Color", "Accent")
+
+        local dTitle = create("TextLabel", {
+            Size = UDim2.new(1, -24, 0, 26),
+            Position = UDim2.fromOffset(12, 12),
+            BackgroundTransparency = 1,
+            Text = "Tutup " .. title .. "?",
+            TextColor3 = theme.Text,
+            Font = theme.FontBold,
+            TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 92,
+            Parent = dialog,
+        })
+        bindTheme(dTitle, "TextColor3", "Text")
+
+        local dDesc = create("TextLabel", {
+            Size = UDim2.new(1, -24, 0, 28),
+            Position = UDim2.fromOffset(12, 38),
+            BackgroundTransparency = 1,
+            Text = "UI akan dihancurkan. Yakin mau tutup?",
+            TextColor3 = theme.Muted,
+            Font = theme.Font,
+            TextSize = 11,
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 92,
+            Parent = dialog,
+        })
+        bindTheme(dDesc, "TextColor3", "Muted")
+
+        local cancelBtn = create("TextButton", {
+            Name = "CancelCloseBtn",
+            Size = UDim2.new(0.5, -16, 0, 30),
+            Position = UDim2.new(0, 12, 1, -40),
+            BackgroundColor3 = theme.Element,
+            Text = "Batal",
+            TextColor3 = theme.Text,
+            Font = theme.FontSemi,
+            TextSize = 12,
+            ZIndex = 92,
+            Parent = dialog,
+        })
+        addCorner(cancelBtn, 6)
+        bindTheme(cancelBtn, "BackgroundColor3", "Element")
+        bindTheme(cancelBtn, "TextColor3", "Text")
+        bindHover(cancelBtn, "Element", "ElementHover")
+
+        local confirmBtn = create("TextButton", {
+            Name = "ConfirmCloseBtn",
+            Size = UDim2.new(0.5, -16, 0, 30),
+            Position = UDim2.new(0.5, 4, 1, -40),
+            BackgroundColor3 = Color3.fromRGB(190, 62, 68),
+            Text = "Tutup",
+            TextColor3 = Color3.new(1, 1, 1),
+            Font = theme.FontBold,
+            TextSize = 12,
+            ZIndex = 92,
+            Parent = dialog,
+        })
+        addCorner(confirmBtn, 6)
+
+        track(cancelBtn.MouseButton1Click:Connect(dismissCloseConfirm))
+        track(confirmBtn.MouseButton1Click:Connect(function()
+            dismissCloseConfirm()
+            Window:Destroy()
+        end))
+        return closeConfirmOverlay
+    end
+
+    function Window:RequestClose()
+        if not confirmOnClose then
+            Window:Destroy()
+            return
+        end
+        if isMinimized then
+            Window:SetMinimized(false)
+        end
+        local ov = ensureCloseConfirmOverlay()
+        ov.Visible = true
+    end
 
     function Window:SetMinimized(state)
         isMinimized = state == true
         if isMinimized then
+            dismissCloseConfirm()
             savedHeight = Main.Size.Y.Offset
             TabContainer.Visible = false
             PagesHolder.Visible = false
@@ -1802,6 +1999,7 @@ function MenuLib:CreateWindow(config)
             ResizeHandle.Visible = (config.Resizable ~= false)
             MinBtn.Text = "_"
         end
+        emitLayoutChanged("SetMinimized")
     end
 
     track(MinBtn.MouseButton1Click:Connect(function()
@@ -1820,7 +2018,7 @@ function MenuLib:CreateWindow(config)
     bindHover(HideBtn, "Element", "ElementHover")
     bindHover(MinBtn, "Element", "ElementHover")
     track(CloseBtn.MouseButton1Click:Connect(function()
-        Window:Destroy()
+        Window:RequestClose()
     end))
 
     track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -1829,9 +2027,12 @@ function MenuLib:CreateWindow(config)
         end
     end))
 
-    -- Tab Builder
+    -- Tab Builder (v3.7.0: optional tabOpts + exposed Tab.Page / Tab.Button / Tab:SetTitle)
     local onTabSelectedHook = nil
-    function Window:CreateTab(tabName, iconId)
+    local rebuildDynamicNavRef = nil
+    local syncHeaderDropdownLabelRef = nil
+    function Window:CreateTab(tabName, iconId, tabOpts)
+        tabOpts = (type(tabOpts) == "table") and tabOpts or {}
         local isTop = theme.Layout == "TopBar"
         local hasIcon = type(iconId) == "string" and iconId ~= ""
         local TabBtn = create("TextButton", {
@@ -1860,15 +2061,21 @@ function MenuLib:CreateWindow(config)
             bindTheme(iconImg, "ImageColor3", "Text")
         end
 
+        local pageAutoCanvas = tabOpts.AutomaticCanvasSize
+        if pageAutoCanvas == nil then
+            pageAutoCanvas = (tabOpts.AutoCanvas == false) and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
+        end
+        local pageScrollEnabled = (tabOpts.ScrollingEnabled ~= false)
         local Page = create("ScrollingFrame", {
             ClipsDescendants = true,
             Name = tabName .. "_Page",
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
-            ScrollBarThickness = 3,
+            ScrollBarThickness = pageScrollEnabled and 3 or 0,
+            ScrollingEnabled = pageScrollEnabled,
             ScrollBarImageColor3 = theme.Accent,
             Visible = false,
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            AutomaticCanvasSize = pageAutoCanvas,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             Parent = PagesHolder,
         })
@@ -4142,11 +4349,34 @@ function MenuLib:CreateWindow(config)
         end
 
 
+        Tab.Page = Page
+        Tab.Button = TabBtn
+        Tab.Columns = columns
+        Tab.Index = tabIndex
+
         function Tab:Select()
             selectTab()
         end
 
         function Tab:GetName()
+            return tabName
+        end
+
+        function Tab:SetTitle(newTitle)
+            if type(newTitle) ~= "string" then return tabName end
+            tabName = newTitle
+            local entry = Window.Tabs[tabIndex]
+            if entry then entry.Name = newTitle end
+            TabBtn:SetAttribute("TabLabel", newTitle)
+            if sidebarCollapsed and (currentLayoutMode == "SidebarLeft" or currentLayoutMode == "SidebarRight") then
+                TabBtn.Text = string.sub(newTitle, 1, 2)
+            elseif hasIcon then
+                TabBtn.Text = "   " .. newTitle
+            else
+                TabBtn.Text = newTitle
+            end
+            if rebuildDynamicNavRef then safeCall(rebuildDynamicNavRef) end
+            if syncHeaderDropdownLabelRef then safeCall(syncHeaderDropdownLabelRef) end
             return tabName
         end
 
@@ -4241,7 +4471,7 @@ function MenuLib:CreateWindow(config)
         local flagCount = 0
         for _ in pairs(Flags) do flagCount += 1 end
         return {
-            version = "3.6.4",
+            version = "3.7.0",
             style = styleName,
             tabs = #Window.Tabs,
             flags = flagCount,
@@ -4250,7 +4480,7 @@ function MenuLib:CreateWindow(config)
     end
 
     function Window:GetVersion()
-        return "3.6.4"
+        return "3.7.0"
     end
 
 
@@ -4668,9 +4898,7 @@ function MenuLib:CreateWindow(config)
     end
 
 
-    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.6.4) =====
-    local currentLayoutMode = (theme.Layout == "TopBar") and "TopTabs" or "SidebarLeft"
-    local sidebarCollapsed = false
+    -- ===== LIVE 6 LAYOUT PRESETS & HP/PC UTILITIES (v3.7.0) =====
     local navTempConns = {}
     local function clearNavTempConns()
         for _, c in ipairs(navTempConns) do
@@ -4849,6 +5077,7 @@ function MenuLib:CreateWindow(config)
                 QuickBackBtn.Visible = true
                 PagesHolder.Visible = true
                 selectTabByIndex(i)
+                emitLayoutChanged("QuickGrid", { ShowingGrid = false, TabIndex = i })
             end))
         end
         syncHeaderDropdownLabel()
@@ -4868,7 +5097,10 @@ function MenuLib:CreateWindow(config)
         PagesHolder.Visible = false
         rebuildDynamicNav()
         QuickGridFrame.Visible = true
+        emitLayoutChanged("QuickGrid", { ShowingGrid = true })
     end))
+    rebuildDynamicNavRef = rebuildDynamicNav
+    syncHeaderDropdownLabelRef = syncHeaderDropdownLabel
 
     local function tabLabelFor(t, isCollapsed)
         local base = t.Name or t.Button.Text
@@ -4885,7 +5117,7 @@ function MenuLib:CreateWindow(config)
         TitleLabel.Size = isDropdownShown and UDim2.new(1, -192, 1, 0) or UDim2.new(1, -120, 1, 0)
     end
 
-    function Window:SetLayout(layoutMode)
+    local function applyLayout(layoutMode)
         currentLayoutMode = layoutMode or "SidebarLeft"
         HeaderTabMenu.Visible = false
         HeaderTabDD.Visible = false
@@ -4994,12 +5226,43 @@ function MenuLib:CreateWindow(config)
         end
     end
 
+    function Window:SetLayout(layoutMode)
+        applyLayout(layoutMode)
+        emitLayoutChanged("SetLayout")
+    end
+
     function Window:SetSidebarCollapsed(collapsed)
         sidebarCollapsed = collapsed == true
         if currentLayoutMode == "SidebarLeft" or currentLayoutMode == "SidebarRight" then
-            Window:SetLayout(currentLayoutMode)
+            applyLayout(currentLayoutMode)
         end
+        emitLayoutChanged("SetSidebarCollapsed")
         return sidebarCollapsed
+    end
+
+    function Window:SetTabTitle(indexOrName, newTitle)
+        if type(newTitle) ~= "string" then return false end
+        local idx = tonumber(indexOrName)
+        if idx and Window.Tabs[idx] then
+            local t = Window.Tabs[idx]
+            t.Name = newTitle
+            t.Button:SetAttribute("TabLabel", newTitle)
+            t.Button.Text = tabLabelFor(t, sidebarCollapsed and (currentLayoutMode == "SidebarLeft" or currentLayoutMode == "SidebarRight"))
+            if rebuildDynamicNavRef then safeCall(rebuildDynamicNavRef) end
+            if syncHeaderDropdownLabelRef then safeCall(syncHeaderDropdownLabelRef) end
+            return true
+        end
+        for _, t in ipairs(Window.Tabs) do
+            if t.Name == indexOrName then
+                t.Name = newTitle
+                t.Button:SetAttribute("TabLabel", newTitle)
+                t.Button.Text = tabLabelFor(t, sidebarCollapsed and (currentLayoutMode == "SidebarLeft" or currentLayoutMode == "SidebarRight"))
+                if rebuildDynamicNavRef then safeCall(rebuildDynamicNavRef) end
+                if syncHeaderDropdownLabelRef then safeCall(syncHeaderDropdownLabelRef) end
+                return true
+            end
+        end
+        return false
     end
 
     function Window:SetColumns(colCount)
@@ -5248,7 +5511,7 @@ function MenuLib:CreateWindow(config)
 
     function Window:ExportThemeJSON()
         local payload = {
-            _MenuLib_ThemeVersion = "3.6.4",
+            _MenuLib_ThemeVersion = "3.7.0",
             Style = styleName,
             Font = currentFontPresetName,
             Accent = serializeValue(theme.Accent),
